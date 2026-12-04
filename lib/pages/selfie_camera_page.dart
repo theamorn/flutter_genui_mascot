@@ -283,6 +283,12 @@ class _SelfieCameraPageState extends State<SelfieCameraPage> {
                     if (snapshot.connectionState == ConnectionState.done &&
                         _controller!.value.isInitialized) {
                       final previewSize = _controller!.value.previewSize;
+                      final isLandscape = MediaQuery.orientationOf(context) ==
+                          Orientation.landscape;
+                      final rawW = previewSize?.width ?? 640;
+                      final rawH = previewSize?.height ?? 480;
+                      final boxWidth = isLandscape ? rawW : rawH;
+                      final boxHeight = isLandscape ? rawH : rawW;
                       return Column(
                         children: [
                           Expanded(
@@ -303,8 +309,8 @@ class _SelfieCameraPageState extends State<SelfieCameraPage> {
                               child: FittedBox(
                                 fit: BoxFit.cover,
                                 child: SizedBox(
-                                  width: previewSize?.height ?? 640,
-                                  height: previewSize?.width ?? 480,
+                                  width: boxWidth,
+                                  height: boxHeight,
                                   child: CameraPreview(_controller!),
                                 ),
                               ),

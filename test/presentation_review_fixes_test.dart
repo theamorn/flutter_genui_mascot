@@ -360,6 +360,19 @@ void main() {
       }
     });
 
+    test('pubspec overrides camera_avfoundation to 0.11.0+1 to avoid iOS 90-degree front camera rotation bug (#196204)', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final lockfile = File('pubspec.lock').readAsStringSync();
+      expect(pubspec, contains('camera_avfoundation: 0.11.0+1'));
+      expect(
+        lockfile,
+        contains('name: camera_avfoundation\n'),
+      );
+      final blockStart = lockfile.indexOf('name: camera_avfoundation');
+      final blockSnippet = lockfile.substring(blockStart, blockStart + 220);
+      expect(blockSnippet, contains('version: "0.11.0+1"'));
+    });
+
     test('DeckGeminiMascotService default image timeout accommodates gemini-nano-banana-2.1 latency', () {
       const service = DeckGeminiMascotService();
       expect(
