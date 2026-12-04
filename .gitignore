@@ -64,3 +64,4 @@ firebase.json
 *.keystore
 android/build/
 macos/Flutter/GeneratedPluginRegistrant.swift
+talk.md

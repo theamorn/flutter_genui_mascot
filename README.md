@@ -1,8 +1,9 @@
 # HUD // Flutter GenUI × AI Mascot Generator (DevFest Vientiane Demo)
 
-This project combines [`flutter_genui`](../flutter_genui) and [`ai_mascot`](../ai_mascot) into a single end-to-end conversational Flutter + AI demo built on **FVM Flutter `3.47.7`** with the latest packages:
-- `firebase_core: ^5.1.0` & `firebase_ai: ^5.1.0` (Firebase AI Logic)
-- `genui: ^0.10.4` & `json_schema_builder: ^0.1.7` (Flutter Generative UI / A2UI v0.9)
+This project combines [`flutter_genui`](https://github.com/theamorn/flutter_genui) and [`ai_mascot`](https://github.com/theamorn/ai_mascot) into a single end-to-end conversational Flutter + AI demo built on **FVM Flutter `3.50.1`** with:
+- `firebase_core: ^5.1.0`, `firebase_ai: ^5.1.0`, & `firebase_app_check: ^0.5.1` (Firebase AI Logic + Grounding with Google Search)
+- `a2ui_flutter: ^0.5.0`, `a2ui_core: ^0.9.0`, `a2ui_agent: ^0.5.0`, & `json_schema_builder: ^0.1.7` (A2UI v1.0 Generative UI)
+- `flutter_scene: ^0.24.6` (Flutter GPU 3D), `flame: ^1.38.2` (2D physics + GLSL shader), & `flutter_deck: 0.29.0` (18-slide interactive presentation)
 - `camera: ^0.12.2`, `image_picker: ^1.2.4`, `image_gallery_saver_plus: ^5.1.1`
 
 ---
