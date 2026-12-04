@@ -1,0 +1,185 @@
+// Super Ultra Realistic foliage & palm bark: real CC0 photogrammetry albedo and
+// normal mapping, alpha-to-coverage feathered frond/fern cutouts (with matching
+// depth/shadow cutout via discard), quadratic cantilever trunk sway + crown
+// leaflet flutter, backlit warm subsurface translucency, and rain wetness sheen.
+material {
+  name: "FoliageSwayRealistic",
+  shading_model: lit,
+  blending: opaque,
+  culling: none,
+  alpha_to_coverage: true,
+  parameters: [
+    // rgb = linear tint multiplier (times vertex colour when sway.w > 0.5).
+    { type: vec4, name: base_color, default: [1.0, 1.0, 1.0, 1.0] },
+    // xy = wind direction * speed (x, z), z = gust 0..1, w = clock (s).
+    { type: vec4, name: wind, default: [0.32, 0.14, 0.5, 0.0] },
+    // x = height (object units), y = bend at top (m), z = flutter (m), w = vertexColorWeight.
+    { type: vec4, name: sway, default: [5.0, 0.42, 0.05, 0.0] },
+    // x = roughness, y = mode (0=bark, 1=palm frond cutout, 2=fern cutout),
+    // z = alphaCutoff, w = normalStrength.
+    { type: vec4, name: surface, default: [0.68, 1.0, 0.45, 1.0] },
+    // xyz = direction toward key light, w = rain wetness (0..1).
+    { type: vec4, name: sun_dir, default: [0.4, 0.5, 0.6, 0.0] },
+    // rgb = key light colour * intensity, w = unused.
+    { type: vec4, name: sun_color, default: [1.0, 1.0, 1.0, 0.0] },
+    { type: sampler2d, name: albedo_map, hint: default_white },
+    { type: sampler2d, name: normal_map, hint: default_normal },
+  ],
+  varyings: [
+    { type: float, name: v_height },
+    { type: vec3, name: v_local_pos },
+  ],
+}
+
+vertex {
+  void Vertex(inout VertexInputs vertex) {
+    float height = clamp(vertex.position.y / max(material_params.sway.x, 0.01), 0.0, 1.0);
+    v_height = height;
+    v_local_pos = vertex.position;
+    if (material_params.sway.y <= 0.0 && material_params.sway.z <= 0.0) {
+      return;
+    }
+
+    vec3 root = (vertex.model_transform * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float time = material_params.wind.w;
+    vec2 wind = material_params.wind.xy;
+    float gust = material_params.wind.z;
+    float phase = dot(root.xz, vec2(0.37, 0.21));
+    float sway_wave = 0.7 + 0.6 * gust + 0.35 * sin(time * 1.3 + phase) +
+                      0.15 * sin(time * 2.9 + phase * 1.7);
+    vec2 bend = wind * material_params.sway.y * sway_wave;
+
+    // Quadratic cantilever trunk bend (base anchored, crown leans downwind).
+    float k = height * height;
+    vertex.world_position.xz += bend * k;
+    vertex.world_position.y -= dot(bend, bend) * 0.3 * k;
+
+    // Crown & leaflet flutter: amplified along outer frond span for palms/ferns.
+    float mode = material_params.surface.y;
+    float radial = length(vertex.position.xz);
+    float tip_reach = mode >= 1.5
+        ? clamp(0.35 + radial * 1.4, 0.35, 1.35)
+        : (mode >= 0.5 ? clamp(0.25 + radial * 0.45, 0.25, 1.5) : 1.0);
+    float flutter = material_params.sway.z * k * tip_reach *
+                    (0.4 + 0.6 * gust) * length(wind);
+    vertex.world_position += vec3(
+        sin(time * 7.2 + vertex.position.x * 4.8 + phase),
+        0.55 * sin(time * 8.4 + vertex.position.z * 4.2 + radial * 2.1),
+        cos(time * 6.3 + vertex.position.z * 4.8 + phase)) * flutter;
+  }
+}
+
+fragment {
+  precision highp float;
+
+  void Surface(inout MaterialInputs material) {
+    // Evaluate screen-space derivatives & texture fetches in uniform flow BEFORE
+    // alpha discard so tangent frames along feathered edges stay artifact-free.
+    vec2 uv = GetUV0();
+    vec3 wp = GetWorldPosition();
+    // Flip geometric normal on back-faces (culling: none for double-sided
+    // palm fronds & ferns); flip v_normal directly rather than GetWorldNormal()
+    // (which already applies gl_FrontFacing) so back-faces are never double-flipped.
+    vec3 n = normalize(v_normal);
+    if (!gl_FrontFacing) {
+      n = -n;
+    }
+    vec3 dp_dx = dFdx(wp);
+    vec3 dp_dy = dFdy(wp);
+    vec2 duv_dx = dFdx(uv);
+    vec2 duv_dy = dFdy(uv);
+
+    vec4 tex = texture(albedo_map, uv);
+    vec3 map_n = texture(normal_map, uv).xyz * 2.0 - 1.0;
+
+    float alpha_cutoff = material_params.surface.z;
+    if (alpha_cutoff > 0.01 && tex.a < alpha_cutoff) {
+      discard;
+    }
+
+    float mode = material_params.surface.y;
+    float is_leaf = step(0.5, mode);
+    float is_fern = step(1.5, mode);
+    float wet = clamp(material_params.sun_dir.w, 0.0, 1.0);
+
+    vec3 color = material_params.base_color.rgb * tex.rgb;
+    if (material_params.sway.w > 0.5) {
+      color *= GetVertexColor().rgb;
+    }
+
+    // Derive an orientation-corrected orthogonal tangent frame matching
+    // flutter_scene's normals.glsl CotangentFrame (works cleanly on meshes
+    // without authored vertex tangents across OpenGL & Metal/Vulkan dFdy signs).
+    if (length(duv_dx) == 0.0) {
+      duv_dx = vec2(1.0, 0.0);
+    }
+    if (length(duv_dy) == 0.0) {
+      duv_dy = vec2(0.0, 1.0);
+    }
+    vec3 dp_dy_perp = cross(dp_dy, n);
+    vec3 dp_dx_perp = cross(n, dp_dx);
+    vec3 T = dp_dy_perp * duv_dx.x + dp_dx_perp * duv_dy.x;
+    vec3 B = dp_dy_perp * duv_dx.y + dp_dx_perp * duv_dy.y;
+    float sign_det = dot(cross(dp_dx, dp_dy), n) < 0.0 ? -1.0 : 1.0;
+    T *= sign_det;
+    B *= gl_FrontFacing ? -sign_det : sign_det;
+    float inv_max = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+    vec3 t_ortho = T * inv_max;
+    t_ortho = t_ortho - n * dot(n, t_ortho);
+    float t_len2 = dot(t_ortho, t_ortho);
+    vec3 b_ortho = B * inv_max;
+    b_ortho = b_ortho - n * dot(n, b_ortho);
+    float b_len2 = dot(b_ortho, b_ortho);
+
+    float normal_strength = material_params.surface.w;
+    vec3 perturbed_n = n;
+    if (normal_strength > 0.001 && t_len2 > 1e-10 && b_len2 > 1e-10) {
+      vec3 t_unit = t_ortho * inversesqrt(t_len2);
+      vec3 b_unit = b_ortho * inversesqrt(b_len2);
+      perturbed_n = normalize(
+          t_unit * (map_n.x * normal_strength) +
+          b_unit * (map_n.y * normal_strength) +
+          n * max(map_n.z, 0.05));
+    }
+
+    float roughness = material_params.surface.x;
+    float occlusion = mix(0.60, 1.0, v_height);
+    if (is_leaf > 0.5) {
+      // Sun-kissed golden-green frond tips and natural stem-to-tip shading.
+      float span = is_fern > 0.5 ? v_height : clamp(uv.y, 0.0, 1.0);
+      color = mix(color, color * vec3(1.14, 1.09, 0.76), smoothstep(0.55, 1.0, span) * 0.26);
+      occlusion = mix(0.64, 1.0, clamp(span * 0.75 + 0.25, 0.0, 1.0));
+    } else {
+      // Subtle coastal moss grounding near the base of palm trunks.
+      float moss_band = (1.0 - smoothstep(0.02, 0.22, v_height)) *
+                        smoothstep(-0.2, 0.65, sin(wp.x * 2.7 + wp.z * 3.1 + v_local_pos.y * 5.0));
+      color = mix(color, vec3(0.10, 0.21, 0.06), moss_band * 0.42);
+    }
+
+    // Rain wetness darkening & glossy dielectric cuticle sheen.
+    color *= 1.0 - 0.22 * wet;
+    float out_alpha = alpha_cutoff > 0.01 ? tex.a : 1.0;
+
+    material.base_color = vec4(color, out_alpha);
+    material.normal = perturbed_n;
+    material.metallic = 0.0;
+    material.roughness = clamp(mix(roughness, 0.22, wet), 0.14, 0.98);
+    material.specular = mix(is_leaf > 0.5 ? 0.58 : 0.45, 0.82, wet);
+    material.occlusion = occlusion;
+
+    // Warm backlit subsurface translucency on feathered palm fronds & ferns.
+    if (is_leaf > 0.5) {
+      vec3 to_light = normalize(material_params.sun_dir.xyz);
+      vec3 v = GetViewDirection();
+      float back_diffuse = clamp(dot(-perturbed_n, to_light), 0.0, 1.0);
+      float forward_scatter = pow(max(clamp(dot(-v, to_light), 0.0, 1.0), 0.0), 3.4);
+      float leaf_thin = is_fern > 0.5
+          ? smoothstep(0.15, 0.92, v_height)
+          : (0.45 + 0.55 * smoothstep(0.12, 0.95, uv.y));
+      float transmit = (0.38 * back_diffuse + 0.62 * forward_scatter) * leaf_thin;
+      vec3 leaf_glow = color * vec3(1.22, 1.28, 0.54);
+      material.emissive =
+          leaf_glow * material_params.sun_color.rgb * transmit * 0.34;
+    }
+  }
+}

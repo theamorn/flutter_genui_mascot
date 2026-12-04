@@ -1,0 +1,4 @@
+# Use official Ed25519-verified precompiled binaries for transitive
+# super_native_extensions (pulled by flutter_deck -> syntax_highlight ->
+# super_clipboard) so macOS builds do not fail on newer local rustc toolchains.
+use_precompiled_binaries: true

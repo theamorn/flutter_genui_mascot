@@ -1,0 +1,66 @@
+Photogrammetry PBR textures for Super Ultra Realistic Island Mode
+(`assets/textures/realistic/`).
+
+All textures in this directory are released under Creative Commons Zero
+(CC0 1.0 Universal / Public Domain) via Poly Haven (https://polyhaven.com):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+CC0 does not require attribution; Poly Haven and the original scan authors are
+credited below for provenance and reproducibility.
+
+1. Beach Sand — `aerial_beach_01` ("Aerial Beach 01")
+   Author(s):  Rob Tuytel
+   License:    CC0 1.0 Universal
+   Asset page: https://polyhaven.com/a/aerial_beach_01
+   Files:
+     - sand_albedo.jpg  (1024x1024 JPEG, Diffuse 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_diff_1k.jpg
+       MD5: 0ec8483b18d960f2152dae2a64806b3d
+     - sand_normal.jpg  (1024x1024 JPEG, OpenGL Normal `nor_gl` 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg
+       MD5: f6810f845aefe51dccf4c4ac6f2ab05a
+
+2. Coastal Cliff & Boulder Rock — `rock_face_03` ("Rock Face 03")
+   Author(s):  Dario Barresi, Rico Cilliers
+   License:    CC0 1.0 Universal
+   Asset page: https://polyhaven.com/a/rock_face_03
+   Files:
+     - rock_albedo.jpg  (1024x1024 JPEG, Diffuse 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg
+       MD5: e4c34abb1aad5befe12754fad507147a
+     - rock_normal.jpg  (1024x1024 JPEG, OpenGL Normal `nor_gl` 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_nor_gl_1k.jpg
+       MD5: cbd30858439ece391480c5e67e09de89
+
+3. Coastal Turf & Grass — `aerial_grass_rock` ("Aerial Grass Rock")
+   Author(s):  Rob Tuytel
+   License:    CC0 1.0 Universal
+   Asset page: https://polyhaven.com/a/aerial_grass_rock
+   Files:
+     - grass_albedo.jpg (1024x1024 JPEG, Diffuse 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg
+       MD5: e920ce36afd0abff000b8366d3d768d3
+
+4. Coconut Palm Tree Bark — `palm_tree_bark` ("Palm Tree Bark")
+   Author(s):  Dimitrios Savva, Rico Cilliers
+   License:    CC0 1.0 Universal
+   Asset page: https://polyhaven.com/a/palm_tree_bark
+   Files:
+     - bark_albedo.jpg  (1024x2048 JPEG, Diffuse 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_tree_bark/palm_tree_bark_diff_1k.jpg
+       MD5: d9c9ffbc6c32e51f81696416c0fc661e
+     - bark_normal.jpg  (1024x2048 JPEG, OpenGL Normal `nor_gl` 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_tree_bark/palm_tree_bark_nor_gl_1k.jpg
+       MD5: c98b2f2f05b5178b68e74c3272a4fe77
+
+5. Weathered Wooden Pier Planks — `weathered_planks` ("Weathered Planks")
+   Author(s):  Dario Barresi, Dimitrios Savva
+   License:    CC0 1.0 Universal
+   Asset page: https://polyhaven.com/a/weathered_planks
+   Files:
+     - wood_albedo.jpg  (1024x1024 JPEG, Diffuse 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg
+       MD5: 5d7c9e7088bfa54490ba03ba15b660d8
+     - wood_normal.jpg  (1024x1024 JPEG, OpenGL Normal `nor_gl` 1k)
+       URL: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg
+       MD5: 119541f6b143f21f0a6e9774e9208905

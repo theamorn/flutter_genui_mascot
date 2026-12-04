@@ -1,0 +1,148 @@
+// Super Ultra Realistic opaque palm bark & coconuts: real CC0 photogrammetry
+// bark albedo + normal mapping, quadratic cantilever trunk bend matching
+// FoliageSwayRealistic, coastal trunk-base moss, and rain wetness sheen.
+//
+// 100% opaque with back-face culling and no alpha-to-coverage or fragment
+// cutout, enabling full hardware Early-Z on Apple TBDR & Android Vulkan and
+// cheap engine built-in depth/shadow passes.
+material {
+  name: "BarkSwayRealistic",
+  shading_model: lit,
+  blending: opaque,
+  culling: back,
+  parameters: [
+    // rgb = linear tint multiplier (times vertex colour when sway.w > 0.5).
+    { type: vec4, name: base_color, default: [1.0, 1.0, 1.0, 1.0] },
+    // xy = wind direction * speed (x, z), z = gust 0..1, w = clock (s).
+    { type: vec4, name: wind, default: [0.32, 0.14, 0.5, 0.0] },
+    // x = height (object units), y = bend at top (m), z = flutter (m), w = vertexColorWeight.
+    { type: vec4, name: sway, default: [5.0, 0.42, 0.0, 0.0] },
+    // x = roughness, y = mode (<0.25 trunk bark with base moss, >0.25 coconuts/no moss),
+    // z = unused (kept for parameter packing parity with FoliageSwayRealistic),
+    // w = normalStrength.
+    { type: vec4, name: surface, default: [0.88, 0.0, 0.0, 1.0] },
+    // xyz = direction toward key light, w = rain wetness (0..1).
+    { type: vec4, name: sun_dir, default: [0.4, 0.5, 0.6, 0.0] },
+    // rgb = key light colour * intensity, w = unused (MaterialGroup parity).
+    { type: vec4, name: sun_color, default: [1.0, 1.0, 1.0, 0.0] },
+    { type: sampler2d, name: albedo_map, hint: default_white },
+    { type: sampler2d, name: normal_map, hint: default_normal },
+  ],
+  varyings: [
+    { type: float, name: v_height },
+    { type: vec3, name: v_local_pos },
+  ],
+}
+
+vertex {
+  void Vertex(inout VertexInputs vertex) {
+    float height = clamp(vertex.position.y / max(material_params.sway.x, 0.01), 0.0, 1.0);
+    v_height = height;
+    v_local_pos = vertex.position;
+    if (material_params.sway.y <= 0.0 && material_params.sway.z <= 0.0) {
+      return;
+    }
+
+    vec3 root = (vertex.model_transform * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float time = material_params.wind.w;
+    vec2 wind = material_params.wind.xy;
+    float gust = material_params.wind.z;
+    float phase = dot(root.xz, vec2(0.37, 0.21));
+    float sway_wave = 0.7 + 0.6 * gust + 0.35 * sin(time * 1.3 + phase) +
+                      0.15 * sin(time * 2.9 + phase * 1.7);
+    vec2 bend = wind * material_params.sway.y * sway_wave;
+
+    // Quadratic cantilever trunk bend (base anchored, crown leans downwind).
+    float k = height * height;
+    vertex.world_position.xz += bend * k;
+    vertex.world_position.y -= dot(bend, bend) * 0.3 * k;
+
+    // Optional subtle crown cluster sway (e.g. coconuts when sway.z > 0).
+    if (material_params.sway.z > 0.0) {
+      float radial = length(vertex.position.xz);
+      float flutter = material_params.sway.z * k * (0.4 + 0.6 * gust) * length(wind);
+      vertex.world_position += vec3(
+          sin(time * 7.2 + vertex.position.x * 4.8 + phase),
+          0.55 * sin(time * 8.4 + vertex.position.z * 4.2 + radial * 2.1),
+          cos(time * 6.3 + vertex.position.z * 4.8 + phase)) * flutter;
+    }
+  }
+}
+
+fragment {
+  precision highp float;
+
+  void Surface(inout MaterialInputs material) {
+    vec2 uv = GetUV0();
+    vec3 wp = GetWorldPosition();
+    vec3 n = normalize(v_normal);
+    vec3 dp_dx = dFdx(wp);
+    vec3 dp_dy = dFdy(wp);
+    vec2 duv_dx = dFdx(uv);
+    vec2 duv_dy = dFdy(uv);
+
+    vec3 tex = texture(albedo_map, uv).rgb;
+    float mode = material_params.surface.y;
+    float normal_strength = material_params.surface.w;
+    float wet = clamp(material_params.sun_dir.w, 0.0, 1.0);
+
+    vec3 color = material_params.base_color.rgb * tex;
+    if (material_params.sway.w > 0.5) {
+      color *= GetVertexColor().rgb;
+    }
+
+    // Derive an orientation-corrected orthogonal tangent frame matching
+    // flutter_scene's normals.glsl CotangentFrame (works cleanly on meshes
+    // without authored vertex tangents across OpenGL & Metal/Vulkan dFdy signs).
+    vec3 perturbed_n = n;
+    if (normal_strength > 0.001) {
+      vec3 map_n = textureGrad(normal_map, uv, duv_dx, duv_dy).xyz * 2.0 - 1.0;
+
+      vec2 uv_dx = length(duv_dx) == 0.0 ? vec2(1.0, 0.0) : duv_dx;
+      vec2 uv_dy = length(duv_dy) == 0.0 ? vec2(0.0, 1.0) : duv_dy;
+      vec3 dp_dy_perp = cross(dp_dy, n);
+      vec3 dp_dx_perp = cross(n, dp_dx);
+      vec3 T = dp_dy_perp * uv_dx.x + dp_dx_perp * uv_dy.x;
+      vec3 B = dp_dy_perp * uv_dx.y + dp_dx_perp * uv_dy.y;
+      float sign_det = dot(cross(dp_dx, dp_dy), n) < 0.0 ? -1.0 : 1.0;
+      T *= sign_det;
+      B *= gl_FrontFacing ? -sign_det : sign_det;
+      float inv_max = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+      vec3 t_ortho = T * inv_max;
+      t_ortho = t_ortho - n * dot(n, t_ortho);
+      float t_len2 = dot(t_ortho, t_ortho);
+      vec3 b_ortho = B * inv_max;
+      b_ortho = b_ortho - n * dot(n, b_ortho);
+      float b_len2 = dot(b_ortho, b_ortho);
+
+      if (t_len2 > 1e-10 && b_len2 > 1e-10) {
+        vec3 t_unit = t_ortho * inversesqrt(t_len2);
+        vec3 b_unit = b_ortho * inversesqrt(b_len2);
+        perturbed_n = normalize(
+            t_unit * (map_n.x * normal_strength) +
+            b_unit * (map_n.y * normal_strength) +
+            n * max(map_n.z, 0.05));
+      }
+    }
+
+    float roughness = material_params.surface.x;
+    float occlusion = mix(0.60, 1.0, v_height);
+    if (mode < 0.25) {
+      // Subtle coastal moss grounding near the base of palm trunks only
+      // (skipped on coconuts when mode > 0.25).
+      float moss_band = (1.0 - smoothstep(0.02, 0.22, v_height)) *
+                        smoothstep(-0.2, 0.65, sin(wp.x * 2.7 + wp.z * 3.1 + v_local_pos.y * 5.0));
+      color = mix(color, vec3(0.10, 0.21, 0.06), moss_band * 0.42);
+    }
+
+    // Rain wetness darkening & glossy dielectric sheen.
+    color *= 1.0 - 0.22 * wet;
+
+    material.base_color = vec4(color, 1.0);
+    material.normal = perturbed_n;
+    material.metallic = 0.0;
+    material.roughness = clamp(mix(roughness, 0.22, wet), 0.14, 0.98);
+    material.specular = mix(0.45, 0.82, wet);
+    material.occlusion = occlusion;
+  }
+}

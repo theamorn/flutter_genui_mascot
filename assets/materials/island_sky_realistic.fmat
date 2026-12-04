@@ -1,0 +1,365 @@
+// Super Ultra Realistic sky: physical Preetham-style daylight model paired with
+// a prebaked seamless Worley/Perlin cloud texture (3 cheap texture taps total —
+// cumulus body + sunward self-shadow depth + high wispy cirrus), Henyey-Greenstein
+// forward-scatter silver lining, warm sunset belly under-glow, sun disk + corona,
+// cratered moon, stars/Milky Way, and storm lightning flash.
+material {
+  name: "IslandSkyRealistic",
+  parameters: [
+    // xyz = direction toward the sun, w = sun angular radius (radians).
+    { type: vec4, name: sun_direction, default: [0.4, 0.5, 0.6, 0.028] },
+    // xyz = direction toward the moon, w = moon angular radius (radians).
+    { type: vec4, name: moon_direction, default: [0.0, 0.3, -0.95, 0.034] },
+    // rgb = Rayleigh tint, w = Rayleigh coefficient.
+    { type: vec4, name: rayleigh, default: [0.26, 0.41, 0.58, 2.0] },
+    // rgb = Mie tint, w = Mie coefficient.
+    { type: vec4, name: mie, default: [0.69, 0.73, 0.81, 0.005] },
+    // x = turbidity, y = Mie eccentricity, z = energy, w = night (0..1).
+    { type: vec4, name: sky_params, default: [10.0, 0.8, 1.0, 0.0] },
+    { type: vec4, name: ground_color, default: [0.12, 0.12, 0.13, 1.0] },
+    // x = time (s), y = moon brightness, z = sun corona, w = star brightness.
+    { type: vec4, name: extras, default: [0.0, 2.2, 1.0, 1.0] },
+    // x = daylight sky exposure, y = luminance shoulder knee, z = overcast (rain).
+    { type: vec4, name: grade, default: [0.5, 0.9, 0.0, 0.0] },
+    // xyz = direction toward a lightning strike, w = flash (0..1).
+    { type: vec4, name: flash, default: [0.0, 0.6, -0.8, 0.0] },
+    // Prebaked seamless cloud texture: R=cumulus, G=Worley billows, B=cirrus, A=macro coverage.
+    { type: sampler2d, name: cloud_map, hint: default_black },
+    // xy = wind scroll (uv/s), z = cloud visibility scale, w = coverage bias.
+    { type: vec4, name: cloud_params, default: [0.0085, 0.0042, 1.0, 0.0] },
+  ],
+}
+
+sky {
+  precision highp float;
+
+  float Hash13(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+  }
+
+  vec2 Hash22(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+  }
+
+  float ValueNoise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+    float n000 = Hash13(i);
+    float n100 = Hash13(i + vec3(1.0, 0.0, 0.0));
+    float n010 = Hash13(i + vec3(0.0, 1.0, 0.0));
+    float n110 = Hash13(i + vec3(1.0, 1.0, 0.0));
+    float n001 = Hash13(i + vec3(0.0, 0.0, 1.0));
+    float n101 = Hash13(i + vec3(1.0, 0.0, 1.0));
+    float n011 = Hash13(i + vec3(0.0, 1.0, 1.0));
+    float n111 = Hash13(i + vec3(1.0, 1.0, 1.0));
+    float x00 = mix(n000, n100, u.x);
+    float x10 = mix(n010, n110, u.x);
+    float x01 = mix(n001, n101, u.x);
+    float x11 = mix(n011, n111, u.x);
+    return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z) * 2.0 - 1.0;
+  }
+
+  float Fbm3(vec3 p) {
+    float sum = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < 4; i++) {
+      sum += amplitude * ValueNoise3(p);
+      p = p * 2.03 + vec3(17.1, 9.4, 3.7);
+      amplitude *= 0.5;
+    }
+    return sum / 0.9375;
+  }
+
+  float Worley2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    float nearest = 8.0;
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 cell = vec2(float(x), float(y));
+        vec2 point = cell + Hash22(i + cell);
+        nearest = min(nearest, length(point - f));
+      }
+    }
+    return nearest;
+  }
+
+  const vec3 kUp = vec3(0.0, 1.0, 0.0);
+  const float kRayleighZenithSize = 8400.0;
+  const float kMieZenithSize = 1250.0;
+
+  float HenyeyGreensteinPhase(float cos_theta, float g) {
+    float denom = max(1.0 + g * g - 2.0 * g * cos_theta, 1e-4);
+    return (1.0 / (4.0 * kPi)) * ((1.0 - g * g) / pow(denom, 1.5));
+  }
+
+  float Hash01(vec3 cell, float seed) {
+    return Hash13(cell + seed * 17.13);
+  }
+
+  float Stars(vec3 dir) {
+    const float kCells = 170.0;
+    vec3 cell = floor(dir * kCells);
+    float present = Hash01(cell, 41.0);
+    if (present > 0.085) {
+      return 0.0;
+    }
+    vec3 jitter = vec3(Hash01(cell, 42.0), Hash01(cell, 43.0), Hash01(cell, 44.0));
+    vec3 star_dir = normalize((cell + 0.25 + 0.5 * jitter) / kCells);
+    float distance = max(1.0 - dot(dir, star_dir), 0.0);
+    float size = 1.5e-7 + 3.0e-7 * Hash01(cell, 45.0);
+    float core = exp(-distance / size) *
+                 (1.0 - smoothstep(0.0, size * 10.0, distance));
+    float twinkle = 0.7 + 0.3 * sin(material_params.extras.x *
+                                     (1.7 + 3.1 * Hash01(cell, 46.0)) +
+                                     Hash01(cell, 47.0) * 40.0);
+    float magnitude = pow(max(Hash01(cell, 48.0), 0.0), 3.0);
+    return core * twinkle * (0.25 + 2.2 * magnitude);
+  }
+
+  vec3 MilkyWay(vec3 dir) {
+    vec3 plane_normal = normalize(vec3(0.35, 0.55, 0.76));
+    float offset = dot(dir, plane_normal) / 0.2;
+    if (abs(offset) > 3.2) {
+      return vec3(0.0);
+    }
+    float band = exp(-offset * offset);
+    float dust = 0.5 + 0.5 * Fbm3(dir * 3.5 + 91.0);
+    float lanes = smoothstep(-0.25, 0.35, Fbm3(dir * 7.0 + 92.0));
+    return vec3(0.010, 0.011, 0.018) * band * dust * mix(0.35, 1.0, lanes);
+  }
+
+  // Cratered lunar sphere lit by the sun with subtle earthshine on the dark limb.
+  vec4 Moon(vec3 dir, vec3 moon_dir, float radius, vec3 sun_dir) {
+    float cos_angle = dot(dir, moon_dir);
+    if (cos_angle < cos(radius * 1.04)) {
+      return vec4(0.0);
+    }
+    vec3 right = normalize(cross(kUp, moon_dir) + vec3(1e-5, 0.0, 0.0));
+    vec3 up = cross(moon_dir, right);
+    vec3 offset = dir - moon_dir * cos_angle;
+    vec2 q = vec2(dot(offset, right), dot(offset, up)) / max(sin(radius), 1e-4);
+    float r2 = dot(q, q);
+    float coverage = 1.0 - smoothstep(0.93, 1.0, r2);
+    if (coverage <= 0.0) {
+      return vec4(0.0);
+    }
+    float z = sqrt(max(1.0 - r2, 0.0));
+    vec3 normal = normalize(right * q.x + up * q.y - moon_dir * z);
+    float lit = max(dot(normal, sun_dir), 0.0);
+    float maria = smoothstep(
+        0.32, 0.68, textureLod(cloud_map, q * 0.28 + vec2(0.19, 0.41), 0.0).r);
+    float craters = Worley2(q * 7.0 + 8.0);
+    float rim = 1.0 - smoothstep(0.02, 0.12, abs(craters - 0.32));
+    float albedo = 0.62 - 0.26 * maria + 0.08 * rim -
+                   0.05 * (1.0 - smoothstep(0.0, 0.3, craters));
+    vec3 radiance = vec3(1.0, 0.97, 0.9) * albedo * (lit + 0.025) *
+                    material_params.extras.y;
+    return vec4(radiance, coverage);
+  }
+
+  // Texture-backed tropical cumulus & high-altitude wispy cirrus in exactly
+  // 3 cheap texture(cloud_map, ...) taps:
+  //   1) primary dome-projected cumulus (R + G billows + A macro coverage)
+  //   2) sunward offset self-shadow tap for sunlit tops vs. shadowed bellies
+  //   3) high-altitude wispy cirrus sheet (B)
+  vec4 TexturedClouds(vec3 dir, vec3 sun_dir, vec3 moon_dir, float low_sun,
+                      float night, float overcast, float time) {
+    float vis = material_params.cloud_params.z;
+    if (dir.y <= 0.012 || vis <= 0.001) {
+      return vec4(0.0);
+    }
+
+    vec2 wind = material_params.cloud_params.xy * time;
+    vec2 uv = dir.xz / (dir.y + 0.17) * 0.165 + wind;
+
+    // Tap 1: primary cumulus body + crisp Worley billow detail.
+    vec4 c0 = texture(cloud_map, uv);
+    float shape0 = c0.r * 0.60 + c0.g * 0.28 + c0.a * 0.24 - 0.08;
+    float cover = mix(0.44, 0.12, overcast) + material_params.cloud_params.w;
+    float density = smoothstep(cover, cover + 0.27, shape0);
+
+    // Tap 2: sunward offset depth tap for crisp sunlit tops vs. cool-blue or
+    // sunset-violet shadowed cloud bellies.
+    vec2 sun_step = sun_dir.xz / max(sun_dir.y + 0.28, 0.22) * 0.048;
+    vec4 c1 = texture(cloud_map, uv + sun_step);
+    float shape1 = c1.r * 0.60 + c1.g * 0.28 + c1.a * 0.24 - 0.08;
+    float d1 = smoothstep(cover, cover + 0.27, shape1);
+    float self_shadow = exp(-d1 * mix(2.05, 0.92, overcast));
+    float powder = 1.0 - exp(-density * 2.4);
+
+    // Tap 3: high-altitude wispy cirrus streaks from B channel.
+    vec2 cirrus_uv = dir.xz / (dir.y + 0.34) * 0.092 + wind * 0.42 + vec2(0.31, 0.57);
+    float cirrus_tex = texture(cloud_map, cirrus_uv).b;
+    float cirrus_density = smoothstep(0.42, 0.86, cirrus_tex) *
+                           (1.0 - overcast * 0.78) *
+                           smoothstep(0.05, 0.26, dir.y) * 0.42;
+
+    float cos_sun = clamp(dot(dir, sun_dir), -1.0, 1.0);
+    float silver = clamp(HenyeyGreensteinPhase(cos_sun, 0.78) * 2.1, 0.0, 1.8) *
+                   (1.0 - night);
+
+    vec3 day_lit = mix(vec3(1.08, 1.05, 1.00), vec3(1.36, 0.75, 0.41), low_sun);
+    vec3 day_shadow = mix(vec3(0.34, 0.46, 0.64), vec3(0.45, 0.27, 0.40), low_sun);
+    float sun_lit = clamp(self_shadow * (0.65 + 0.35 * powder) + silver * 0.26, 0.0, 1.0);
+    vec3 cumulus_day = mix(day_shadow, day_lit, sun_lit);
+    // Silver-lining forward scatter along thin cloud rims + warm sunset belly glow.
+    cumulus_day += day_lit * silver * (1.0 - density * 0.55) * 0.45;
+    cumulus_day += vec3(0.95, 0.40, 0.16) * low_sun * (1.0 - self_shadow) *
+                   (0.35 + 0.65 * smoothstep(-0.2, 0.9, cos_sun)) * 0.22;
+    cumulus_day = mix(cumulus_day, vec3(0.32, 0.36, 0.43), overcast * 0.76);
+
+    float cos_moon = max(dot(dir, moon_dir), 0.0);
+    float moon_rim = pow(cos_moon, 12.0) * 0.045;
+    vec3 cumulus_night = vec3(0.013, 0.022, 0.046) * (0.50 + 0.50 * self_shadow) +
+                         vec3(0.08, 0.11, 0.18) * moon_rim;
+    vec3 cumulus_rgb = mix(cumulus_day, cumulus_night, night);
+
+    vec3 cirrus_day = mix(vec3(0.98, 0.99, 1.02), vec3(1.24, 0.72, 0.48), low_sun);
+    vec3 cirrus_rgb = mix(cirrus_day, vec3(0.020, 0.032, 0.062), night);
+
+    float horizon_fade = smoothstep(0.015, 0.17, dir.y);
+    float cumulus_alpha = clamp(density * 0.88 * horizon_fade * vis, 0.0, 0.92);
+    float cirrus_alpha = clamp(cirrus_density * horizon_fade * vis * (1.0 - cumulus_alpha * 0.85), 0.0, 0.45);
+
+    float total_alpha = clamp(cumulus_alpha + cirrus_alpha, 0.0, 0.94);
+    if (total_alpha <= 0.001) {
+      return vec4(0.0);
+    }
+    vec3 combined = (cumulus_rgb * cumulus_alpha + cirrus_rgb * cirrus_alpha) / total_alpha;
+    return vec4(combined, total_alpha);
+  }
+
+  vec3 Sky(vec3 direction) {
+    vec3 dir = normalize(direction);
+    vec3 sun_dir = normalize(material_params.sun_direction.xyz);
+    vec3 moon_dir = normalize(material_params.moon_direction.xyz);
+    float night = material_params.sky_params.w;
+
+    // ---- Physical Daylight Scattering ----
+    float sun_zenith_cos = clamp(dot(kUp, sun_dir), -1.0, 1.0);
+    float sun_energy =
+        max(0.0, 1.0 - exp(-((kPi * 0.5) - acos(sun_zenith_cos)))) * 60.0 *
+        material_params.sky_params.z;
+    float sun_fade = 1.0 - clamp(1.0 - exp(sun_dir.y), 0.0, 1.0);
+
+    vec3 rayleigh_beta =
+        max(material_params.rayleigh.w - (1.0 - sun_fade), 0.0) *
+        material_params.rayleigh.rgb * 0.0001;
+    vec3 mie_beta = material_params.sky_params.x * material_params.mie.w *
+                    material_params.mie.rgb * 0.000434;
+
+    float zenith = acos(clamp(dot(kUp, dir), 0.0, 1.0));
+    float optical_mass =
+        1.0 / (cos(zenith) + 0.00094 * pow(max(1.6386 - zenith, 1e-4), -1.253));
+    vec3 extinction = exp(-(rayleigh_beta * kRayleighZenithSize +
+                            mie_beta * kMieZenithSize) *
+                          optical_mass);
+
+    float cos_theta = clamp(dot(dir, sun_dir), -1.0, 1.0);
+    float rayleigh_phase =
+        (3.0 / (16.0 * kPi)) *
+        (1.0 + (cos_theta * 0.5 + 0.5) * (cos_theta * 0.5 + 0.5));
+    float mie_phase =
+        HenyeyGreensteinPhase(cos_theta, material_params.sky_params.y);
+    vec3 scatter = (rayleigh_beta * rayleigh_phase + mie_beta * mie_phase) /
+                   max(rayleigh_beta + mie_beta, vec3(1e-12));
+
+    vec3 inscatter =
+        pow(max(sun_energy * scatter * (1.0 - extinction), vec3(0.0)), vec3(1.5));
+    inscatter *= mix(vec3(1.0),
+                     sqrt(max(sun_energy * scatter * extinction, vec3(0.0))),
+                     clamp(pow(max(1.0 - sun_zenith_cos, 0.0), 5.0), 0.0, 1.0));
+
+    float above = smoothstep(-0.1, 0.1, dir.y);
+    inscatter *= mix(material_params.ground_color.rgb, vec3(1.0), above);
+
+    // Golden-hour horizon belt & crisp coastal atmospheric horizon mist.
+    float low_sun = smoothstep(-0.04, 0.10, sun_dir.y) *
+                    (1.0 - smoothstep(0.14, 0.38, sun_dir.y));
+    if (low_sun > 0.001) {
+      float horizon_band = (1.0 - smoothstep(0.0, 0.42, max(dir.y, 0.0))) * above;
+      float sun_side = 0.35 + 0.65 * smoothstep(-0.3, 0.95, cos_theta);
+      inscatter += vec3(0.98, 0.40, 0.13) * low_sun * horizon_band * sun_side * 0.58;
+    }
+
+    // Soft shoulder compression above zenith luminance so the sky retains a rich
+    // gradient toward a low sun while the solar disk pops cleanly into AgX/bloom.
+    float sky_luminance = dot(inscatter, vec3(0.2126, 0.7152, 0.0722));
+    float excess = max(sky_luminance - 1.0, 0.0);
+    float compressed = min(sky_luminance, 1.0) +
+                       excess / (1.0 + material_params.grade.y * excess);
+    inscatter *= compressed / max(sky_luminance, 1e-5);
+    vec3 color = inscatter * material_params.grade.x;
+
+    // Subtle tropical marine horizon haze band tying ocean & distant islands to sky.
+    float haze_band = (1.0 - smoothstep(0.0, 0.14, max(dir.y, 0.0))) * above * (1.0 - night);
+    vec3 haze_tint = mix(vec3(0.42, 0.62, 0.78), vec3(0.88, 0.54, 0.32), low_sun);
+    color = mix(color, haze_tint * max(material_params.grade.x * 1.15, 0.25), haze_band * 0.22);
+
+    // Overcast storm deck (rain).
+    float overcast = material_params.grade.z;
+    float clear = 1.0 - 0.95 * overcast;
+    float deck = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    color = mix(color, vec3(0.9, 0.93, 0.97) * deck * 0.7, 0.9 * overcast);
+
+    // Storm lightning flash illuminating the cloud deck.
+    float flash = material_params.flash.w;
+    if (flash > 0.0) {
+      float toward = max(dot(dir, normalize(material_params.flash.xyz)), 0.0);
+      float toward2 = toward * toward;
+      float glow = 0.35 + 1.8 * toward2 * toward2 + 3.0 * pow(toward, 48.0);
+      color += vec3(0.72, 0.8, 1.0) * flash * glow *
+               smoothstep(-0.1, 0.1, dir.y) * (0.3 + 0.7 * overcast);
+    }
+
+    // ---- Sun Disk, Limb Darkening & Corona ----
+    float sun_radius = material_params.sun_direction.w;
+    float disk = smoothstep(cos(sun_radius), cos(sun_radius * 0.85), cos_theta);
+    float limb = 0.55 + 0.45 * sqrt(clamp(
+        1.0 - (1.0 - cos_theta) / max(1.0 - cos(sun_radius), 1e-6), 0.0, 1.0));
+    vec3 sun_light = sun_energy * extinction * clear;
+    color += sun_light * disk * limb;
+    float glow = max(cos_theta, 0.0);
+    color += sun_light * material_params.extras.z *
+             (0.018 * pow(glow, 1400.0) + 0.0022 * pow(glow, 90.0)) * above;
+
+    // ---- Night Sky, Stars & Milky Way ----
+    float horizon_glow = 1.0 - smoothstep(0.0, 0.5, max(dir.y, 0.0));
+    vec3 night_sky = vec3(0.004, 0.0072, 0.021) * (0.7 + 0.8 * horizon_glow);
+    night_sky = mix(material_params.ground_color.rgb * 0.01, night_sky, above);
+    color += night_sky * night;
+    if (night > 0.01 && dir.y > -0.02) {
+      float star_fade = smoothstep(0.0, 0.18, dir.y) * night * clear;
+      color += vec3(0.85, 0.9, 1.0) * Stars(dir) * star_fade *
+               material_params.extras.w;
+      color += MilkyWay(dir) * star_fade;
+    }
+
+    // ---- Cratered Moon & Lunar Halo ----
+    float moon_visible = smoothstep(-0.03, 0.03, moon_dir.y) * clear;
+    if (moon_visible > 0.0) {
+      vec4 moon = Moon(dir, moon_dir, material_params.moon_direction.w, sun_dir);
+      float contrast = mix(0.35, 1.0, night);
+      color = mix(color, color * 0.2 + moon.rgb * contrast,
+                  moon.a * moon_visible * above);
+      float cos_moon = max(dot(dir, moon_dir), 0.0);
+      float halo = 0.06 * pow(cos_moon, 900.0) + 0.006 * pow(cos_moon, 60.0);
+      color += vec3(0.7, 0.8, 1.0) * halo * material_params.extras.y * night *
+               moon_visible * above;
+    }
+
+    // ---- 3-Tap Prebaked Cumulus & Cirrus Clouds ----
+    vec4 clouds = TexturedClouds(
+        dir, sun_dir, moon_dir, low_sun, night, overcast, material_params.extras.x);
+    if (clouds.a > 0.001) {
+      color = mix(color, clouds.rgb, clouds.a);
+    }
+    return color;
+  }
+}

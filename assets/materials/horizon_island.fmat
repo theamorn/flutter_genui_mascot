@@ -1,0 +1,101 @@
+// Distant horizon archipelago islands (r = 140..360 m): shades elevation bands
+// from sandy shoreline through dark tropical jungle slopes to hazy volcanic
+// ridges, smoothly dissolved into atmospheric horizon scatter with tiny warm
+// distant coastal shoreline beacon glints at night.
+material {
+  name: "HorizonIsland",
+  shading_model: lit,
+  blending: opaque,
+  culling: back,
+  parameters: [
+    // rgb = horizon atmospheric haze tint, w = atmospheric blend strength (0..1).
+    { type: vec4, name: horizon_fog, default: [0.58, 0.72, 0.86, 0.55] },
+    // xyz = direction toward key light (sun/moon), w = night (0..1).
+    { type: vec4, name: sun_dir, default: [0.4, 0.5, 0.6, 0.0] },
+    // rgb = key light colour * intensity, w = unused.
+    { type: vec4, name: sun_color, default: [1.0, 1.0, 1.0, 0.0] },
+  ],
+}
+
+fragment {
+  precision highp float;
+
+  float Hash12(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+
+  void Surface(inout MaterialInputs material) {
+    vec3 wp = GetWorldPosition();
+    vec3 n = normalize(GetWorldNormal());
+    vec3 vc = GetVertexColor().rgb;
+    vec3 view = GetViewDirection();
+    vec3 key_dir = normalize(material_params.sun_dir.xyz);
+    float night = clamp(material_params.sun_dir.w, 0.0, 1.0);
+
+    // Elevation-driven coastal strata: sandy beach -> tropical canopy -> volcanic peak.
+    float elev = wp.y + 1.35;
+    float slope = clamp(1.0 - n.y, 0.0, 1.0);
+    float ridge_var = 0.88 + 0.12 * sin(wp.x * 0.065 + wp.z * 0.052) *
+                      cos(wp.z * 0.081 - wp.y * 0.18);
+
+    vec3 beach_col = vec3(0.56, 0.48, 0.35);
+    vec3 jungle_col = vec3(0.055, 0.145, 0.065);
+    vec3 peak_col = vec3(0.18, 0.19, 0.21);
+
+    float beach_w = 1.0 - smoothstep(0.35, 2.2, elev);
+    float peak_w = clamp(max(smoothstep(10.0, 24.0, elev), smoothstep(0.36, 0.68, slope)),
+                         0.0, 1.0);
+    vec3 strata = mix(jungle_col, peak_col, peak_w);
+    strata = mix(strata, beach_col, beach_w * (1.0 - peak_w * 0.65));
+
+    // Harmonize with authored archipelago vertex colors.
+    vec3 albedo = mix(strata, strata * vc * 1.45, 0.55) * ridge_var;
+
+    // Atmospheric aerial perspective: dissolves distant islands cleanly into
+    // the tropical marine horizon haze + sunward Mie forward scatter.
+    float dist = length(v_viewvector);
+    float dist_haze = smoothstep(95.0, 390.0, dist);
+    float low_mist = 1.0 - smoothstep(-0.5, 16.0, elev);
+    float haze_amount = clamp(
+        (dist_haze * 0.72 + low_mist * 0.28) * material_params.horizon_fog.w,
+        0.0, 0.92);
+
+    float sun_align = pow(max(dot(-view, key_dir), 0.0), 4.0) * (1.0 - night);
+    vec3 haze_rgb = material_params.horizon_fog.rgb +
+                    material_params.sun_color.rgb * vec3(0.28, 0.18, 0.08) * sun_align;
+    haze_rgb = mix(haze_rgb, vec3(0.012, 0.020, 0.044), night * 0.82);
+
+    // Subtle aerial-perspective attenuation on direct albedo + atmospheric inscatter.
+    albedo = mix(albedo, haze_rgb * 0.65, haze_amount * 0.75);
+    vec3 emissive = haze_rgb * haze_amount * mix(0.55, 0.30, night);
+
+    // Tiny warm distant shoreline beacon / coastal village glints at night.
+    if (night > 0.25) {
+      float night_on = smoothstep(0.25, 0.75, night);
+      float shore_band = smoothstep(0.0, 0.6, elev) * (1.0 - smoothstep(1.2, 3.2, elev));
+      vec2 horiz = wp.xz;
+      float horiz_len = max(length(horiz), 1.0);
+      float inward = clamp(dot(n.xz, -horiz / horiz_len), 0.0, 1.0);
+      if (shore_band > 0.01 && inward > 0.08) {
+        vec2 cell = floor(wp.xz * 0.22);
+        float rnd = Hash12(cell);
+        vec2 local = fract(wp.xz * 0.22) - vec2(0.5);
+        float dot_core = 1.0 - smoothstep(0.04, 0.16, length(local));
+        float beacon = step(0.955, rnd) * dot_core * shore_band * inward;
+        float shimmer = 0.78 + 0.22 * sin(GetTime() * (1.4 + rnd * 2.5) + rnd * 29.0);
+        vec3 warm_tint = mix(vec3(1.65, 0.96, 0.40), vec3(1.90, 1.35, 0.72), fract(rnd * 37.0));
+        emissive += warm_tint * beacon * night_on * shimmer * 0.95;
+      }
+    }
+
+    material.base_color = vec4(albedo, 1.0);
+    material.normal = n;
+    material.metallic = 0.0;
+    material.roughness = 0.92;
+    material.specular = 0.25;
+    material.occlusion = mix(0.75, 1.0, smoothstep(0.0, 12.0, elev));
+    material.emissive = emissive;
+  }
+}

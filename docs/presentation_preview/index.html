@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>From Text to Pixels &amp; Widgets: Practical Flutter + AI with Gemini</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="viewport">
+    <div id="deck-stage">
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 1: TITLE (Official DevFest 2026 Title Template)      -->
+      <!-- ========================================================= -->
+      <section class="slide active" id="slide-1" data-title="From Text to Pixels &amp; Widgets" data-time="0:00–1:00"
+        data-notes="Welcome GDG DevFest Vientiane! Quick show of hands: who uses Gemini or ChatGPT every day? Today we start from basic text prompts — and go all the way to pixels, widgets, shaders, 2D physics, and a real-time 3D tropical island in Flutter!">
+        <div style="display:grid; grid-template-columns: 50% 1fr; gap: 36px; height: 100%; align-items: stretch;">
+          <div style="display:flex; flex-direction:column; justify-content:space-between; padding: 6px 0;">
+            <div style="display:flex; align-items:center; gap: 18px;">
+              <div class="devfest-lockup" data-brace="#FFD427"></div>
+              <svg width="72" height="26" viewBox="0 0 72 26" fill="none">
+                <path d="M2 13 H66 M54 4 C58 9 62 12 67 13 C62 14 58 17 54 22" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                <circle cx="24" cy="24" r="20" stroke="var(--ink)" stroke-width="1.8"/>
+                <ellipse cx="24" cy="24" rx="10" ry="20" stroke="var(--ink)" stroke-width="1.6"/>
+                <path d="M4 24 H44 M7 14 H41 M7 34 H41" stroke="var(--ink)" stroke-width="1.5"/>
+              </svg>
+            </div>
+
+            <div>
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
+                <span class="devfest-year-pill">2026</span>
+              </div>
+              <h1 class="h1" style="font-size:48px;">From Text to<br/>Pixels &amp; Widgets</h1>
+              <p class="mono-sub" style="margin-top:16px; font-size:18px; color:var(--ink); font-weight:700;">
+                Practical Flutter + AI with Gemini
+              </p>
+            </div>
+
+            <div style="border-top: 2px solid var(--border); padding-top: 16px; display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <div style="font-weight:800; font-size:20px;">Amorn Apichattanakul</div>
+                <div class="mono-sub" style="font-size:14px;">Flutter GDE @ KBTG</div>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <span style="width:18px;height:18px;border-radius:50%;background:var(--blue);border:2px solid #1E1E1E;"></span>
+                <span style="width:18px;height:18px;border-radius:50%;background:var(--red);border:2px solid #1E1E1E;"></span>
+                <span style="width:18px;height:18px;border-radius:50%;background:var(--yellow);border:2px solid #1E1E1E;"></span>
+                <span style="width:18px;height:18px;border-radius:50%;background:var(--green);border:2px solid #1E1E1E;"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="notched-card light-fixed" style="height:100%;">
+            <img src="./img/slide_01_hero.png" alt="Kawaii Manga Hero Mascots & Tropical Island" style="width:100%;height:100%;object-fit:cover;" />
+            <div class="gdg-notch" data-gdg-logo></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 2: MORNING PROMPT (Clean DevFest Editorial — No Img) -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-2" data-title="Everything Starts with a Prompt" data-time="1:00–2:30"
+        data-notes="Meet our story for today: A Day in Bank's Financial Life. Everyone already knows how to prompt Gemini or ChatGPT. Let's see what happens when we ask about our real daily finances.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#57CAFF"></div>
+        </div>
+
+        <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:28px; max-width:920px; margin:0 auto;">
+          <div style="display:flex; align-items:center; gap:18px;">
+            <span style="width:20px;height:20px;border-radius:50%;background:var(--ht-blue);border:2px solid #1E1E1E;"></span>
+            <span style="width:20px;height:20px;border-radius:50%;background:var(--ht-yellow);border:2px solid #1E1E1E;"></span>
+            <span style="width:20px;height:20px;border-radius:50%;background:var(--ht-green);border:2px solid #1E1E1E;"></span>
+          </div>
+
+          <h2 class="h1" style="font-size:56px;">Everything Starts with a Prompt</h2>
+
+          <div style="width:100%; background:var(--card); border:2.5px solid var(--border); border-radius:28px; padding:30px 36px; box-shadow:0 7px 0 #1E1E1E; text-align:left; position:relative;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+              <span class="mono-sub" style="font-size:13px; font-weight:700;">USER → GEMINI</span>
+              <span class="df-pill blue" style="font-size:11px; padding:3px 10px;">PLAIN TEXT PROMPT</span>
+            </div>
+            <div style="font-size:30px; font-weight:800; color:var(--blue); line-height:1.25;">
+              “How much daily balance do I have left for dinner?”
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">02 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 3: INTERACTIVE CHAT WALL -> A2UI PREVIEW             -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-3" data-title="The Chat Wall of Text Problem" data-time="2:30–4:30"
+        data-notes="Show them FIRST what a 'Chat Wall of Text' feels like on a phone! Let them squint at the dense 260-word reply, then hit 'Preview A2UI Widget' and tap '-' on the radial gauge.">
+        <div class="split-demo" style="margin-top:0;">
+          <div class="split-left">
+            <div style="margin-top:28px;">
+              <h2 class="h2">The “Wall of Text”</h2>
+              <ul class="bullet-list" style="margin-top:28px; gap:20px;">
+                <li style="font-size:23px;"><span class="bullet-dot" style="background:var(--red); margin-top:9px;"></span>Text fatigue</li>
+                <li style="font-size:23px;"><span class="bullet-dot" style="background:var(--yellow); margin-top:9px;"></span>Hard to scan</li>
+                <li style="font-size:23px;"><span class="bullet-dot" style="background:var(--blue); margin-top:9px;"></span>Zero actions</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" id="s5-tab-label" style="background:var(--p-red); cursor:pointer;" title="Click to preview A2UI toggle" onclick="toggleSlide5Mode()">
+                <span class="live-dot"></span> TRADITIONAL CHAT WALL
+              </div>
+            </div>
+            <div class="demo-stage-body" style="padding:20px;">
+              <div style="align-self:flex-end; background:#4285F4; color:#fff; padding:9px 14px; border-radius:16px 16px 4px 16px; font-size:13.5px; font-weight:700; margin-bottom:14px;">
+                How much daily balance do I have left for dinner?
+              </div>
+
+              <div id="s5-wall-view" class="wall-text-box">
+                <p>Hello Bank! Based on your personal finance tracking ledger for today, you currently have a configured daily discretionary spending threshold of 500.00 THB. Let me walk you through every transaction recorded since 07:30 AM this morning so you can manually evaluate your remaining dining allowance:</p><br/>
+                <p>• First, at 08:15 AM you spent 85.00 THB at Sinouk Coffee for an Iced Oat Latte categorized under Coffee &amp; Beverages, bringing your cumulative running total to 85.00 THB (17.0% of your daily quota).</p><br/>
+                <p>• Second, at 12:20 PM you purchased Pad Kra Pao &amp; Iced Tea at Street Food Court for 85.00 THB categorized under Lunch, bringing your total expenditure to 170.00 THB, which equals exactly 34.0% of your 500.00 THB daily ceiling.</p><br/>
+                <p>• Subtracting 170.00 THB from 500.00 THB leaves you with 330.00 THB remaining for dinner tonight. If you want to adjust your daily limit downwards to 300.00 THB or 200.00 THB to boost your Phuket Trip savings rate (currently 12,000 THB out of 20,000 THB, or 60%), please type a new message specifying your revised integer threshold and I will recalculate every percentage for you again...</p>
+              </div>
+
+              <div id="s5-a2ui-view" style="display:none; flex:1; flex-direction:column; justify-content:space-between; background:#141B29; border:1.5px solid #26334D; border-radius:20px; padding:20px;">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                  <div>
+                    <div style="font-family:var(--font-mono); font-size:11px; color:#94A3B8; letter-spacing:0.8px;">A2UI · DailyBalanceWidget</div>
+                    <div style="font-size:20px; font-weight:800; margin-top:2px;">Dinner Budget Left</div>
+                  </div>
+                  <span id="s5-status-pill" style="padding:5px 12px; border-radius:999px; font-family:var(--font-mono); font-size:11px; font-weight:800; background:rgba(52,211,153,0.18); color:#34D399; border:1px solid #34D399;">
+                    34% USED · ON BUDGET
+                  </span>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-around; gap:20px;">
+                  <div style="position:relative; width:190px; height:190px; display:flex; align-items:center; justify-content:center;">
+                    <svg width="190" height="190" viewBox="0 0 190 190" style="transform:rotate(-90deg);">
+                      <circle cx="95" cy="95" r="76" stroke="#1E293B" stroke-width="16" fill="none"/>
+                      <circle id="s5-gauge-arc" cx="95" cy="95" r="76" stroke="#34D399" stroke-width="16" fill="none"
+                        stroke-linecap="round" stroke-dasharray="477.5" stroke-dashoffset="315" style="transition:stroke-dashoffset 0.35s ease, stroke 0.35s ease;"/>
+                    </svg>
+                    <div style="position:absolute; text-align:center;">
+                      <div id="s5-remaining" style="font-size:32px; font-weight:800; color:#34D399;">฿330</div>
+                      <div style="font-family:var(--font-mono); font-size:11px; color:#94A3B8;">LEFT TONIGHT</div>
+                    </div>
+                  </div>
+
+                  <div style="display:flex; flex-direction:column; gap:12px; min-width:220px;">
+                    <div style="background:#0D1320; border:1px solid #26334D; border-radius:14px; padding:12px 14px;">
+                      <div style="font-family:var(--font-mono); font-size:11px; color:#94A3B8;">DAILY LIMIT STEPPER</div>
+                      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px;">
+                        <button onclick="stepBudget(-60)" style="width:36px;height:36px;border-radius:10px;border:1px solid #475569;background:#1E293B;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">−</button>
+                        <span id="s5-limit-val" style="font-family:var(--font-mono); font-size:20px; font-weight:800;">฿500</span>
+                        <button onclick="stepBudget(60)" style="width:36px;height:36px;border-radius:10px;border:1px solid #475569;background:#1E293B;color:#fff;font-size:20px;font-weight:800;cursor:pointer;">+</button>
+                      </div>
+                    </div>
+                    <div style="font-family:var(--font-mono); font-size:12px; color:#CBD5E1; display:flex; justify-content:space-between;">
+                      <span>☕ Sinouk Coffee</span><span>฿85</span>
+                    </div>
+                    <div style="font-family:var(--font-mono); font-size:12px; color:#CBD5E1; display:flex; justify-content:space-between;">
+                      <span>🍛 Lunch Street Food</span><span>฿85</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">03 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 4 (NEW): THE FOE vs THE HERO — WALL OF TEXT vs UI    -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-4" data-title="Wall of Text vs. Interactive Visual UI" data-time="4:30–5:45"
+        data-notes="Pause on this visual contrast! Left is The Foe: passive UX, high cognitive load, hard to take action. Right is The Hero: active UX, dynamic native widgets, instant comprehension. Now let's see how we connect Gemini into our app first, and then build this!">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <div class="devfest-lockup sm" data-brace="#FFD427"></div>
+          <h2 class="h2" style="font-size:32px;">Wall of Text <span style="color:var(--red);">vs.</span> Interactive Native UI</h2>
+        </div>
+
+        <!-- Side-by-Side Kawaii Manga Split Art (The Foe vs The Hero) -->
+        <div class="art-frame" style="height: 355px; margin-top: 12px; background:#1E1E1E;">
+          <img src="./img/slide_04_foe_vs_hero.png" alt="Kawaii Manga comparison: The Foe Wall of Text vs The Hero Visual UI" style="width:100%;height:100%;object-fit:cover;" />
+        </div>
+
+        <!-- Clean Foe vs Hero Comparison Cards Below -->
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 14px;">
+          <div class="notched-card" style="padding: 16px 22px; background: var(--p-red); color:#1E1E1E; border-color:#1E1E1E;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+              <span style="font-weight:800; font-size:20px;">The Foe · Traditional Text AI</span>
+              <span class="df-pill" style="background:#1E1E1E; color:#FFFFFF; font-size:11px; padding:3px 10px;">DENSE TEXT</span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; font-family:var(--font-mono); font-size:13px; font-weight:700;">
+              <span>• Passive UX</span>
+              <span>• High cognitive load</span>
+              <span>• Hard to take action</span>
+            </div>
+          </div>
+
+          <div class="notched-card" style="padding: 16px 22px; background: var(--p-green); color:#1E1E1E; border-color:#1E1E1E;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+              <span style="font-weight:800; font-size:20px;">The Hero · Agentic Visual UI</span>
+              <span class="df-pill yellow" style="font-size:11px; padding:3px 10px;">INTERACTIVE</span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; font-family:var(--font-mono); font-size:13px; font-weight:700;">
+              <span>• Active UX</span>
+              <span>• Dynamic UI widgets</span>
+              <span>• Instant comprehension</span>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">04 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 5 (NEW QUOTE TRANSITION): JUST ADD UI INTO CHAT? HOW -->
+      <!-- ========================================================= -->
+      <section class="slide pastel-blue" id="slide-5-quote" data-title="So… Just Add UI Into the Chat? How?" data-time="5:45–6:15"
+        data-notes="Dramatic conversational pause! Ask the room: 'Okay, easy — so we just add UI into the chat, right? ...How?' Then advance to Step 1: connecting Gemini safely with Firebase AI Logic.">
+        <div style="display:grid; grid-template-columns: 70% 1fr; gap: 36px; height: 100%; align-items: center;">
+          <div style="display:flex; align-items:center; gap: 26px; height: 82%;">
+            <svg width="34" height="420" viewBox="0 0 34 420" fill="none" style="flex-shrink:0;">
+              <path d="M28 6 C6 6 6 74 28 74 C6 74 6 142 28 142 C6 142 6 210 28 210 C6 210 6 278 28 278 C6 278 6 346 28 346 C6 346 6 414 28 414" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+
+            <div style="flex:1; display:flex; flex-direction:column; gap:20px;">
+              <div style="font-family:var(--font-mono); font-size:52px; font-weight:800; line-height:0.6; color:var(--blue); -webkit-text-stroke:1.5px #1E1E1E;">“</div>
+              <h2 class="h1" style="font-size:52px; line-height:1.12;">
+                So… just add UI<br/>into the chat?
+              </h2>
+              <div style="display:inline-flex; align-items:center; gap:14px; margin-top:6px;">
+                <span class="df-pill p-yellow" style="font-size:28px; font-family:var(--font-display); padding:10px 28px; box-shadow:0 4px 0 #1E1E1E;">
+                  How? →
+                </span>
+              </div>
+            </div>
+
+            <svg width="34" height="420" viewBox="0 0 34 420" fill="none" style="flex-shrink:0;">
+              <path d="M6 6 C28 6 28 74 6 74 C28 74 28 142 6 142 C28 142 28 210 6 210 C28 210 28 278 6 278 C28 278 28 346 6 346 C28 346 28 414 6 414" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div style="display:flex; flex-direction:column; justify-content:space-between; align-items:center; height:80%;">
+            <div class="devfest-lockup" data-brace="#4285F4"></div>
+
+            <svg width="150" height="150" viewBox="0 0 160 160" fill="none">
+              <path d="M80 12 V148 M12 80 H148 M32 32 L128 128 M128 32 L32 128" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+
+            <div style="display:flex; gap:14px;">
+              <span style="width:38px;height:38px;border-radius:50%;background:var(--blue);border:2px solid #1E1E1E;"></span>
+              <span style="width:38px;height:38px;border-radius:50%;background:var(--blue);border:2px solid #1E1E1E;"></span>
+              <span style="width:38px;height:38px;border-radius:50%;background:var(--blue);border:2px solid #1E1E1E;"></span>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">05 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 6: CONNECT GEMINI INTO OUR APP (FIREBASE AI LOGIC)   -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-5" data-title="Connect Gemini Using Firebase AI Logic" data-time="6:15–8:00"
+        data-notes="Step 1: how do we connect Gemini into our Flutter app safely? Never hardcode API keys in Dart! Firebase AI Logic + App Check gives you clean Dart access to Gemini in minutes.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#5CDB6D"></div>
+        </div>
+
+        <h2 class="h2" style="margin-top:10px; font-size:36px;">Connect Gemini Into Our App Using Firebase AI Logic</h2>
+
+        <div style="display:grid; grid-template-columns: 36% 1fr; gap: 32px; flex:1; min-height:0; align-items:center; margin-top:14px;">
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="notched-card" style="padding:18px 22px; background:var(--p-green); color:#1E1E1E; border-color:#1E1E1E;">
+              <div style="font-weight:800; font-size:21px;">🛡️ Zero Client API Keys</div>
+              <div class="mono-sub" style="font-size:13px; color:#1E1E1E; margin-top:4px;">Firebase App Check</div>
+            </div>
+            <div class="notched-card" style="padding:18px 22px; background:var(--p-blue); color:#1E1E1E; border-color:#1E1E1E;">
+              <div style="font-weight:800; font-size:21px;">🧠 Gemini Models</div>
+              <div class="mono-sub" style="font-size:13px; color:#1E1E1E; margin-top:4px;">Multimodal SDK</div>
+            </div>
+            <div class="notched-card" style="padding:18px 22px; background:var(--p-yellow); color:#1E1E1E; border-color:#1E1E1E;">
+              <div style="font-weight:800; font-size:21px;">📱 Cross-Platform</div>
+              <div class="mono-sub" style="font-size:13px; color:#1E1E1E; margin-top:4px;">iOS · Android · macOS · Web</div>
+            </div>
+          </div>
+
+          <pre class="code-card" style="font-size:16.5px; padding:28px 30px; line-height:1.7;"><span class="cm">// 1. Create Gemini model (no API key in client!)</span>
+<span class="kw">final</span> model = FirebaseAI.<span class="fn">googleAI</span>().<span class="fn">generativeModel</span>(
+  model: <span class="str">'gemini-4-hydrogen'</span>,
+);
+
+<span class="cm">// 2. Start a multi-turn chat or send a prompt</span>
+<span class="kw">final</span> chat = model.<span class="fn">startChat</span>();
+<span class="kw">final</span> response = <span class="kw">await</span> chat.<span class="fn">sendMessage</span>(
+  Content.<span class="fn">text</span>(
+    <span class="str">'How much balance do I have left for dinner?'</span>,
+  ),
+);
+
+<span class="fn">print</span>(response.text);</pre>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">06 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 7: MULTIMODAL GEMINI (4 Modalities, Highlight Text+Img)-->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-7-multimodal" data-title="Gemini Modalities: Text, Image, Audio &amp; Video" data-time="8:00–9:15"
+        data-notes="Gemini supports Text, Image, Audio, and Video out of the box — today we'll highlight Text and Image since those two power our entire demo!">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#4285F4"></div>
+        </div>
+
+        <h2 class="h2" style="margin-top:14px;">What Gemini Can Do</h2>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 22px; flex:1; margin-top: 22px;">
+          <!-- HIGHLIGHTED: TEXT -->
+          <div class="notched-card" style="padding: 26px 30px; background: var(--p-blue); color:#1E1E1E; border:3px solid #1E1E1E; box-shadow:0 6px 0 #1E1E1E; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span class="df-pill" style="background:#FFFFFF; color:#1E1E1E; border-color:#1E1E1E;">✨ TODAY’S DEMO</span>
+              <span style="font-family:var(--font-mono); font-size:36px; font-weight:800; color:var(--blue); -webkit-text-stroke:1.5px #1E1E1E;">//</span>
+            </div>
+            <div>
+              <div class="h2" style="font-size:36px;">Text</div>
+              <div class="mono-sub" style="font-size:15px; color:#1E1E1E; font-weight:700; margin-top:6px;">
+                Chat · Reasoning · JSON
+              </div>
+            </div>
+          </div>
+
+          <!-- HIGHLIGHTED: IMAGE -->
+          <div class="notched-card" style="padding: 26px 30px; background: var(--p-yellow); color:#1E1E1E; border:3px solid #1E1E1E; box-shadow:0 6px 0 #1E1E1E; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span class="df-pill" style="background:#FFFFFF; color:#1E1E1E; border-color:#1E1E1E;">✨ TODAY’S DEMO</span>
+              <span style="font-family:var(--font-mono); font-size:36px; font-weight:800; color:var(--yellow); -webkit-text-stroke:1.5px #1E1E1E;">[ ]</span>
+            </div>
+            <div>
+              <div class="h2" style="font-size:36px;">Image</div>
+              <div class="mono-sub" style="font-size:15px; color:#1E1E1E; font-weight:700; margin-top:6px;">
+                Vision OCR · Art Generation
+              </div>
+            </div>
+          </div>
+
+          <!-- MUTED: AUDIO -->
+          <div class="notched-card" style="padding: 24px 30px; background: #E7E9ED; color:#64748B; border:2px dashed #94A3B8; opacity:0.65; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span class="mono-sub" style="font-size:12px; font-weight:700; color:#64748B;">ALSO SUPPORTED</span>
+              <span style="font-size:28px;">🎙️</span>
+            </div>
+            <div>
+              <div class="h2" style="font-size:34px; color:#475569;">Audio</div>
+              <div class="mono-sub" style="font-size:15px; color:#64748B; margin-top:6px;">
+                Speech · Live Voice
+              </div>
+            </div>
+          </div>
+
+          <!-- MUTED: VIDEO -->
+          <div class="notched-card" style="padding: 24px 30px; background: #E7E9ED; color:#64748B; border:2px dashed #94A3B8; opacity:0.65; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span class="mono-sub" style="font-size:12px; font-weight:700; color:#64748B;">ALSO SUPPORTED</span>
+              <span style="font-size:28px;">🎬</span>
+            </div>
+            <div>
+              <div class="h2" style="font-size:34px; color:#475569;">Video</div>
+              <div class="mono-sub" style="font-size:15px; color:#64748B; margin-top:6px;">
+                Video Understanding
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">07 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 7: WHAT IS A2UI? (Clean Big Visual — Minimal Text)   -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-7" data-title="Beyond Text: What Is A2UI?" data-time="9:15–10:30"
+        data-notes="Keep this slide super simple for beginners: A2UI is an open protocol for AI to 'speak UI'. Instead of writing raw code or walls of text, Gemini sends a structured blueprint that maps to your Flutter catalog.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#FFD427"></div>
+        </div>
+
+        <div style="display:flex; align-items:baseline; justify-content:space-between; margin-top:8px;">
+          <h2 class="h2">Beyond Text: Introducing A2UI</h2>
+          <span class="mono-sub">AI sends a <strong>data blueprint</strong>, never raw code.</span>
+        </div>
+
+        <!-- Big, breathable full-width 3-panel calm kawaii manga comic -->
+        <div class="art-frame" style="height: 388px; margin-top: 14px;">
+          <img src="./img/slide_07_a2ui_flow.png" alt="Calm Kawaii Manga 3-Panel A2UI Comic Flow" />
+        </div>
+
+        <!-- 3 Minimal 2-Word Captions Aligned Under Each Panel -->
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 14px; text-align:center;">
+          <div><span class="df-pill p-yellow" style="font-size:15px; padding:8px 20px;">1. JSON Blueprint</span></div>
+          <div><span class="df-pill green" style="font-size:15px; padding:8px 20px;">2. Your UI Catalog</span></div>
+          <div><span class="df-pill blue" style="font-size:15px; padding:8px 20px;">3. Native Flutter UI</span></div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">08 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 8 (NEW): HOW A2UI MAPS JSON -> FLUTTER WIDGET        -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-8" data-title="How A2UI Maps JSON to Flutter" data-time="10:30–11:45"
+        data-notes="Show the concrete bridge so beginners get the 'aha!' moment: Gemini only sends 4 lines of JSON naming a component from your catalog. Your Flutter app matches that name and renders your exact native widget!">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#34A853"></div>
+        </div>
+
+        <h2 class="h2" style="margin-top:10px;">How A2UI Connects AI to Your Widgets</h2>
+
+        <div style="display:grid; grid-template-columns: 48% 1fr; gap: 32px; flex:1; min-height:0; align-items:center; margin-top:14px;">
+          <!-- Left: Calm Kawaii Manga Puzzle-Piece Catalog Illustration -->
+          <div class="art-frame" style="height: 430px;">
+            <img src="./img/slide_08_catalog_map.png" alt="AI bot handing JSON blueprint piece to Dash slotting into Flutter widget catalog" />
+          </div>
+
+          <!-- Right: Crisp Big JSON -> Native Flutter Widget Mapping -->
+          <div style="display:flex; flex-direction:column; gap:18px;">
+            <div>
+              <div class="mono-sub" style="font-size:13px; font-weight:700; margin-bottom:8px;">1. GEMINI RETURNS CLEAN JSON</div>
+              <pre class="code-card" style="font-size:16px; padding:22px 26px; line-height:1.65;">{
+  <span class="fn">"component"</span>: <span class="str">"DailyBalanceWidget"</span>,
+  <span class="fn">"dailyLimit"</span>: <span class="num">500</span>,
+  <span class="fn">"leftForDinner"</span>: <span class="num">330</span>
+}</pre>
+            </div>
+
+            <div style="text-align:center; font-family:var(--font-mono); font-size:20px; font-weight:800; color:var(--green);">
+              ↓  matches your catalog  ↓
+            </div>
+
+            <div class="notched-card" style="padding:18px 22px; background:var(--p-green); color:#1E1E1E; border-color:#1E1E1E;">
+              <div class="mono-sub" style="font-size:12px; font-weight:700; color:#1E1E1E; margin-bottom:6px;">2. FLUTTER RENDERS YOUR NATIVE WIDGET</div>
+              <div style="font-family:var(--font-mono); font-size:15.5px; font-weight:700;">
+                DailyBalanceCard(limit: 500, left: 330)
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">09 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 10: WHY A2UI IS SAFE & NATIVE (Keywords Only)        -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-10-safety" data-title="Why A2UI Is Safe &amp; Native" data-time="11:45–12:45"
+        data-notes="Connect this to real banking & enterprise apps (like KBTG!): security teams approve A2UI because AI can only instantiate native widgets YOU reviewed and shipped.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#4285F4"></div>
+        </div>
+
+        <h2 class="h2" style="margin-top:16px;">Safe by Design</h2>
+
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 24px; flex:1; margin-top: 28px; align-items:stretch;">
+          <div class="notched-card" style="padding:32px; background:var(--p-blue); color:#1E1E1E; border-color:#1E1E1E; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="font-family:var(--font-mono); font-size:48px; font-weight:800; color:var(--blue); -webkit-text-stroke:2px #1E1E1E;">{ }</div>
+            <div>
+              <div class="h3" style="font-size:30px;">No Code Execution</div>
+              <div class="mono-sub" style="margin-top:10px; font-size:16px; font-weight:700; color:#1E1E1E;">JSON data only</div>
+            </div>
+          </div>
+
+          <div class="notched-card" style="padding:32px; background:var(--p-green); color:#1E1E1E; border-color:#1E1E1E; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="font-family:var(--font-mono); font-size:48px; font-weight:800; color:var(--green); -webkit-text-stroke:2px #1E1E1E;">[ ]</div>
+            <div>
+              <div class="h3" style="font-size:30px;">No Iframes</div>
+              <div class="mono-sub" style="margin-top:10px; font-size:16px; font-weight:700; color:#1E1E1E;">100% Native UI</div>
+            </div>
+          </div>
+
+          <div class="notched-card" style="padding:32px; background:var(--p-yellow); color:#1E1E1E; border-color:#1E1E1E; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="font-family:var(--font-mono); font-size:48px; font-weight:800; color:var(--yellow); -webkit-text-stroke:2px #1E1E1E;">&lt;&gt;</div>
+            <div>
+              <div class="h3" style="font-size:30px;">Cross-Platform</div>
+              <div class="mono-sub" style="margin-top:10px; font-size:16px; font-weight:700; color:#1E1E1E;">Flutter · Web · Mobile</div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">10 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 11: TEXT & INTERACTIVE CHARTS (Keywords Only)        -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-9" data-title="Text &amp; Interactive Charts" data-time="12:45–15:30"
+        data-notes="Start on Text Check-In (10 sec) to show AI doesn't force widgets unnecessarily. Then tap Cashflow Sankey (tap Savings), scrub the Burn-Rate spline, and tap GOOG/AAPL on the Donut.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#57CAFF"></div>
+        </div>
+
+        <div class="split-demo">
+          <div class="split-left">
+            <div style="margin-top:14px;">
+              <h2 class="h2" style="font-size:40px;">Text &amp; Charts</h2>
+              <ul class="bullet-list" style="margin-top:24px; gap:16px;">
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--ht-blue); margin-top:8px;"></span>Plain Text</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--ht-green); margin-top:8px;"></span>Cashflow Sankey</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--ht-yellow); margin-top:8px;"></span>Burn-Rate Scrub</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--blue); margin-top:8px;"></span>Stock Donut</li>
+              </ul>
+            </div>
+            <div class="tech-pills">
+              <span class="df-pill blue">A2UI v1.0</span>
+              <span class="df-pill green">CustomPainter</span>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" style="background:var(--p-blue);">
+                <span class="live-dot"></span> LIVE WIDGETS · CHARTS
+              </div>
+            </div>
+            <div class="demo-stage-body">
+              <div class="stage-tab-bar">
+                <button class="stage-tab-btn active" onclick="selectS9Tab('text', this)">💬 Text</button>
+                <button class="stage-tab-btn" onclick="selectS9Tab('sankey', this)">🌊 Sankey</button>
+                <button class="stage-tab-btn" onclick="selectS9Tab('burn', this)">📈 Burn-Rate</button>
+                <button class="stage-tab-btn" onclick="selectS9Tab('donut', this)">🍩 Donut</button>
+              </div>
+              <div id="s9-content" style="flex:1; padding:22px; display:flex; flex-direction:column; justify-content:center;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">11 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 12: AI IMAGE GEN (Sinouk Coffee Vision + Mascot)     -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-12-image" data-title="AI Image Gen — Sinouk Coffee" data-time="15:30–18:15"
+        data-notes="Shout out Sinouk Coffee for the Vientiane crowd! Focus purely on Gemini Multimodal Image here: click Sample Selfie (or Finder Photo on macOS) and hit GENERATE MASCOT SLIP to watch gemini-nano-banana-2.1 blend your custom e-slip.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#FFD427"></div>
+        </div>
+
+        <div class="split-demo">
+          <div class="split-left">
+            <div style="margin-top:14px;">
+              <h2 class="h2" style="font-size:40px;">AI Image Gen</h2>
+              <ul class="bullet-list" style="margin-top:24px; gap:16px;">
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--yellow); margin-top:8px;"></span>Sinouk Coffee · ฿85</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--blue); margin-top:8px;"></span>Receipt Vision OCR</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--green); margin-top:8px;"></span>Selfie + Mascot Blend</li>
+              </ul>
+              <div style="display:flex; gap:10px; margin-top:22px; flex-wrap:wrap;">
+                <button class="df-btn secondary" onclick="s10LoadSample()">📸 Sample Selfie</button>
+                <button class="df-btn secondary" onclick="document.getElementById('s10-file').click()">📁 Finder Photo</button>
+                <input type="file" id="s10-file" accept="image/*" style="display:none;" onchange="s10PickFile(event)" />
+              </div>
+            </div>
+            <div class="tech-pills">
+              <span class="df-pill p-yellow">gemini-nano-banana-2.1</span>
+              <span class="df-pill blue">Multimodal Vision</span>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" style="background:var(--p-yellow);">
+                <span class="live-dot"></span> LIVE WIDGET · MascotSlipCard
+              </div>
+            </div>
+            <div class="demo-stage-body" style="padding:18px; justify-content:center;">
+              <div class="holo-card" style="padding:18px; display:grid; grid-template-columns: 1fr 220px; gap:18px; align-items:center;">
+                <div style="position:relative; z-index:2; display:flex; flex-direction:column; gap:12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-family:var(--font-mono); font-size:11px; color:#57CAFF; font-weight:700;">VERIFIED E-SLIP · GEMINI IMAGE</span>
+                    <span style="font-family:var(--font-mono); font-size:11px; color:#5CDB6D;">● SINOUK COFFEE</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 110px; gap:10px;">
+                    <input value="Sinouk Coffee" style="background:#0B1120; border:1px solid #334155; border-radius:10px; color:#fff; padding:8px 10px; font-weight:700; font-size:14px;" />
+                    <input value="฿85" style="background:#0B1120; border:1px solid #334155; border-radius:10px; color:#FFD427; padding:8px 10px; font-family:var(--font-mono); font-weight:800; font-size:15px; text-align:right;" />
+                  </div>
+                  <div style="display:flex; gap:8px;">
+                    <span style="padding:4px 10px; border-radius:999px; background:#1E293B; border:1px solid #57CAFF; font-size:12px; font-weight:700;">☕ Coffee</span>
+                    <span style="padding:4px 10px; border-radius:999px; background:#0F172A; border:1px solid #334155; font-size:12px; color:#94A3B8;">🍜 Food</span>
+                    <span style="padding:4px 10px; border-radius:999px; background:#0F172A; border:1px solid #334155; font-size:12px; color:#94A3B8;">🛍️ Shop</span>
+                  </div>
+                  <div id="s10-selfie-status" style="font-family:var(--font-mono); font-size:12px; color:#94A3B8;">
+                    Selfie: ready to attach
+                  </div>
+                  <button class="df-btn" style="width:100%;" onclick="s10Generate()">✨ GENERATE MASCOT SLIP</button>
+                </div>
+
+                <div style="position:relative; z-index:2; width:220px; height:220px; border-radius:16px; border:2px solid rgba(255,255,255,0.28); overflow:hidden; background:#0B1120; display:flex; align-items:center; justify-content:center;">
+                  <img id="s10-result-img" src="./img/fallback_sinouk_slip.png" alt="Calm Kawaii Manga Sinouk Coffee Mascot Slip" style="width:100%;height:100%;object-fit:cover;opacity:0.22;filter:blur(6px);transition:all 0.5s ease;" />
+                  <div id="s10-result-badge" style="position:absolute; text-align:center; padding:10px; font-family:var(--font-mono); font-size:12px; color:#E2E8F0;">
+                    Click Generate<br/>to blend slip ✨
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">12 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 13: 2D PHYSICS + SHADER (Flame Verlet Holo Lanyard)  -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-13-physics" data-title="2D Physics + GLSL Shader" data-time="18:15–20:30"
+        data-notes="Now let's push Flutter's 2D engine + fragment shaders! Flame Verlet spring physics makes this reward lanyard physically swing inside chat, paired with our custom holo_foil.glsl thin-film shader flipping rainbow -> gold on claim!">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#4285F4"></div>
+        </div>
+
+        <div class="split-demo">
+          <div class="split-left">
+            <div style="margin-top:14px;">
+              <h2 class="h2" style="font-size:38px;">2D Physics + Shader</h2>
+              <ul class="bullet-list" style="margin-top:24px; gap:16px;">
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--blue); margin-top:8px;"></span>Flame Verlet Rope</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--green); margin-top:8px;"></span>GLSL Holo Foil</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--yellow); margin-top:8px;"></span>Tap → Gold Confetti</li>
+              </ul>
+              <div style="margin-top:22px; display:flex; gap:10px;">
+                <button class="df-btn pink" onclick="flickLanyard(24)">⚡ Flick</button>
+                <button class="df-btn secondary" onclick="claimLanyard()">🏆 Claim</button>
+              </div>
+            </div>
+            <div class="tech-pills">
+              <span class="df-pill blue">Flame 2D</span>
+              <span class="df-pill p-yellow">holo_foil.glsl</span>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" style="background:var(--p-red);">
+                <span class="live-dot"></span> LIVE FLAME 2D · HoloRewardLanyardCard
+              </div>
+            </div>
+            <div class="demo-stage-body">
+              <div class="lanyard-arena" id="s11-arena">
+                <canvas id="s11-confetti" width="760" height="500" style="position:absolute;inset:0;pointer-events:none;"></canvas>
+                <div class="lanyard-pivot" id="s11-pivot">
+                  <div class="lanyard-strap"></div>
+                  <div class="lanyard-clip"></div>
+                  <div class="lanyard-badge" id="s11-badge" onclick="claimLanyard()">
+                    <div class="holo-sheen"></div>
+                    <div style="position:relative; z-index:2; display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:11px; opacity:0.85;">
+                      <span>SAVINGS BONUS</span><span>★ VIP</span>
+                    </div>
+                    <div style="position:relative; z-index:2; text-align:center;">
+                      <div style="font-size:44px; font-weight:800;">฿2,000</div>
+                      <div id="s11-badge-sub" style="font-family:var(--font-mono); font-size:12px; margin-top:4px;">TAP TO CLAIM REWARD</div>
+                    </div>
+                    <div style="position:relative; z-index:2; text-align:center; font-family:var(--font-mono); font-size:12px; padding:6px; border-radius:10px; background:rgba(0,0,0,0.28);">
+                      CODE: SAVE2000
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">13 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 14: REAL-TIME 3D PRODUCT (Keywords Only)             -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-12" data-title="Real-Time 3D Product Showcase" data-time="20:30–22:30"
+        data-notes="Zero WebGL iframe, zero pre-rendered video — this is native Metal/Vulkan 3D rendering inside Flutter's Impeller GPU pipeline! Drag to orbit 360° right inside the A2UI card.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#4285F4"></div>
+        </div>
+
+        <div class="split-demo">
+          <div class="split-left">
+            <div style="margin-top:14px;">
+              <h2 class="h2" style="font-size:40px;">Real-Time 3D</h2>
+              <ul class="bullet-list" style="margin-top:24px; gap:16px;">
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--blue); margin-top:8px;"></span>Nimbus One</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--ht-blue); margin-top:8px;"></span>PBR + HDR</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--green); margin-top:8px;"></span>360° Native Orbit</li>
+              </ul>
+            </div>
+            <div class="tech-pills">
+              <span class="df-pill blue">Flutter GPU</span>
+              <span class="df-pill green">flutter_scene</span>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" style="background:var(--p-blue);">
+                <span class="live-dot"></span> LIVE 3D · Product3DPreviewCard
+              </div>
+            </div>
+            <div class="demo-stage-body" style="padding:20px; justify-content:space-between; background:linear-gradient(135deg,#1E3A8A 0%,#4F46E5 48%,#7C3AED 100%);">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-family:var(--font-mono); font-size:12px; padding:5px 12px; border-radius:999px; background:rgba(15,23,42,0.5); border:1px solid rgba(255,255,255,0.25);">
+                  🎧 NIMBUS ONE STUDIO · DRAG TO ORBIT
+                </span>
+                <span id="s12-angle" style="font-family:var(--font-mono); font-size:12px; opacity:0.85;">YAW 24°</span>
+              </div>
+
+              <div id="s12-orbit-zone" style="flex:1; display:flex; align-items:center; justify-content:center; cursor:grab; position:relative;">
+                <div id="s12-headphones" style="transition:transform 0.08s linear; display:flex; flex-direction:column; align-items:center;">
+                  <svg width="240" height="220" viewBox="0 0 240 220" fill="none">
+                    <defs>
+                      <linearGradient id="metalGrad" x1="0" y1="0" x2="240" y2="220">
+                        <stop offset="0%" stop-color="#F8FAFC"/>
+                        <stop offset="45%" stop-color="#94A3B8"/>
+                        <stop offset="100%" stop-color="#334155"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M44 128 C44 54 196 54 196 128" stroke="url(#metalGrad)" stroke-width="18" stroke-linecap="round"/>
+                    <rect x="24" y="114" width="38" height="72" rx="18" fill="#1E293B" stroke="#E2E8F0" stroke-width="4"/>
+                    <rect x="178" y="114" width="38" height="72" rx="18" fill="#1E293B" stroke="#E2E8F0" stroke-width="4"/>
+                    <ellipse cx="43" cy="150" rx="11" ry="22" fill="url(#metalGrad)"/>
+                    <ellipse cx="197" cy="150" rx="11" ry="22" fill="url(#metalGrad)"/>
+                  </svg>
+                  <div style="font-family:var(--font-mono); font-size:12px; opacity:0.8;">↔ Drag horizontally</div>
+                </div>
+              </div>
+
+              <div style="background:rgba(13,17,23,0.82); border:1px solid rgba(255,255,255,0.2); border-radius:16px; padding:14px 18px; display:flex; align-items:center; justify-content:space-between;">
+                <div>
+                  <div style="font-weight:800; font-size:18px;">Nimbus One Wireless</div>
+                  <div style="font-family:var(--font-mono); font-size:12px; color:#5CDB6D;">฿8,990 · Within Budget</div>
+                </div>
+                <button class="df-btn green" style="padding:8px 16px; font-size:13px;">AUTHORIZE PURCHASE</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">14 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 15: REALISTIC 3D SAVINGS ISLAND (Keywords Only)      -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-13" data-title="Realistic 3D Savings Island" data-time="22:30–25:30"
+        data-notes="Click Expand Fullscreen so the island fills the projector! Flip Normal -> Ultra -> Super -> Realistic live so the crowd gasps, then drag Phuket Trip past 75% for golden sunset + Sky Bomb & ฿X 3D Fireworks! Pause 2 seconds for applause.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#34A853"></div>
+        </div>
+
+        <div class="split-demo">
+          <div class="split-left">
+            <div style="margin-top:14px;">
+              <h2 class="h2" style="font-size:40px;">3D Living World</h2>
+              <ul class="bullet-list" style="margin-top:24px; gap:16px;">
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--green); margin-top:8px;"></span>Phuket · ฿12k / ฿20k</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--blue); margin-top:8px;"></span>CC0 PBR + AgX LUT</li>
+                <li style="font-size:21px;"><span class="bullet-dot" style="background:var(--yellow); margin-top:8px;"></span>&gt;75% → ฿X Fireworks</li>
+              </ul>
+              <div style="margin-top:22px;">
+                <button class="df-btn green" onclick="toggleSlide13Expand()">⛶ Expand Fullscreen</button>
+              </div>
+            </div>
+            <div class="tech-pills">
+              <span class="df-pill green">.fmat Shaders</span>
+              <span class="df-pill blue">InstancedMesh</span>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" style="background:var(--p-green);">
+                <span class="live-dot"></span> LIVE 3D WORLD · IslandSceneScreen
+              </div>
+              <button class="df-btn secondary" id="s13-expand-btn" style="padding:5px 12px; font-size:11px; margin-bottom:4px;" onclick="toggleSlide13Expand()">⛶ Expand</button>
+            </div>
+            <div class="demo-stage-body" style="position:relative;">
+              <canvas id="s13-island-canvas" width="900" height="540" style="width:100%;height:100%;display:block;"></canvas>
+
+              <div style="position:absolute; top:14px; left:14px; display:flex; gap:6px; background:rgba(13,17,23,0.72); backdrop-filter:blur(8px); padding:6px; border-radius:999px; border:1px solid rgba(255,255,255,0.2);">
+                <button class="stage-tab-btn active" onclick="setS13Quality('normal', this)">⚡ Normal</button>
+                <button class="stage-tab-btn" onclick="setS13Quality('ultra', this)">🔥 Ultra</button>
+                <button class="stage-tab-btn" onclick="setS13Quality('super', this)">💎 Super</button>
+                <button class="stage-tab-btn" onclick="setS13Quality('realistic', this)">🌅 Realistic</button>
+              </div>
+
+              <div style="position:absolute; top:14px; right:14px; background:rgba(13,17,23,0.78); padding:8px 14px; border-radius:14px; border:1px solid rgba(255,212,39,0.45); font-family:var(--font-mono); font-size:12px;">
+                🏝️ PHUKET TRIP · <strong id="s13-pct" style="color:#FFD427;">60%</strong>
+              </div>
+
+              <div style="position:absolute; left:18px; right:18px; bottom:14px; background:rgba(13,17,23,0.84); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.2); border-radius:18px; padding:12px 18px; display:flex; align-items:center; gap:16px;">
+                <div style="font-weight:800; font-size:14px; white-space:nowrap;">💰 <span id="s13-baht">฿12,000</span> / ฿20,000</div>
+                <input type="range" id="s13-slider" min="2000" max="20000" step="500" value="12000" oninput="onS13Slider(this.value)" style="flex:1; accent-color:#5CDB6D; cursor:pointer;" />
+                <button class="df-btn" style="padding:7px 14px; font-size:12px;" onclick="fireS13Bomb()">🎆 Bomb <span id="s13-bomb-lbl">฿12,000</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">15 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 14: ALL TOGETHER — ONE REAL A2UI CHAT APP            -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-14" data-title="All Together: One Real A2UI App" data-time="25:30–27:00"
+        data-notes="Quick 60-second proof: every widget we just interacted with lives inside ONE conversational A2UI app! Tap any prompt chip on the left or type freely to show Gemini selecting the right widget.">
+        <div style="display:flex; align-items:center;">
+          <div class="devfest-lockup sm" data-brace="#4285F4"></div>
+        </div>
+
+        <div class="split-demo">
+          <div class="split-left">
+            <div style="margin-top:14px;">
+              <h2 class="h2" style="font-size:40px;">One App</h2>
+              <p class="mono-sub" style="margin-top:6px; font-size:15px;">One Chat · Every Widget</p>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
+                <button class="df-btn secondary" onclick="sendS14Chip('Hi! How am I doing financially today?', 'text')">💬 Morning check-in</button>
+                <button class="df-btn secondary" onclick="sendS14Chip('How much dinner balance do I have left?', 'balance')">📊 Dinner balance</button>
+                <button class="df-btn secondary" onclick="sendS14Chip('Show my monthly salary cashflow', 'sankey')">🌊 Cashflow Sankey</button>
+                <button class="df-btn secondary" onclick="sendS14Chip('I spent 85 Baht at Sinouk Coffee', 'slip')">☕ Sinouk Coffee slip</button>
+                <button class="df-btn secondary" onclick="sendS14Chip('Did I unlock a bonus reward?', 'lanyard')">🏅 Bonus reward</button>
+                <button class="df-btn secondary" onclick="sendS14Chip('Show Nimbus One headphones in 3D', 'headphones')">🎧 3D Headphones</button>
+                <button class="df-btn secondary" onclick="sendS14Chip('Show my Phuket trip on 3D island', 'island')">🏝️ Phuket 3D Island</button>
+              </div>
+            </div>
+            <div>
+              <button class="df-btn pink" style="padding:8px 14px; font-size:13px;" onclick="resetS14Chat()">↺ Reset Chat</button>
+            </div>
+          </div>
+
+          <div class="demo-stage-wrap">
+            <div class="demo-stage-tabs">
+              <div class="demo-folder-tab" style="background:var(--ht-blue);">
+                <span class="live-dot"></span> LIVE FULL APP · ChatScreen
+              </div>
+              <span class="mono-sub" style="font-size:11px; margin-bottom:4px;">Keyboard guard active when typing</span>
+            </div>
+            <div class="demo-stage-body" style="padding:14px; background:#0F172A;">
+              <div class="phone-chat-frame">
+                <div style="padding:12px 16px; background:#161B22; border-bottom:1px solid #30363D; display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-weight:800; font-size:14px;">✨ Personal Finance AI</span>
+                  <span style="font-family:var(--font-mono); font-size:11px; color:#5CDB6D;">A2UI v1.0</span>
+                </div>
+                <div class="chat-messages" id="s14-messages">
+                  <div class="chat-bubble ai">Hi Bank! Ask me about your budget, cashflow, Sinouk Coffee slip, or Phuket 3D island.</div>
+                </div>
+                <div style="padding:10px; background:#161B22; border-top:1px solid #30363D; display:flex; gap:8px;">
+                  <input id="s14-input" placeholder="Type a prompt (arrows won't flip slide)..." onkeydown="if(event.key==='Enter') sendS14Typed()" style="flex:1; background:#0B1120; border:1px solid #334155; border-radius:999px; color:#fff; padding:8px 12px; font-size:12.5px;" />
+                  <button onclick="sendS14Typed()" style="padding:7px 14px; border-radius:999px; border:none; background:#4285F4; color:#fff; font-weight:800; cursor:pointer;">Send</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">16 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 15: OFFICIAL DEVFEST PASTEL PINK STATEMENT TEMPLATE  -->
+      <!-- ========================================================= -->
+      <section class="slide pastel-pink" id="slide-15" data-title="Up to Your Imagination" data-time="27:00–28:30"
+        data-notes="Wrap up the entire 30-minute journey in 3 simple takeaways every beginner can try tonight: Firebase AI Logic + App Check, A2UI JSON blueprints, and Flutter's limitless rendering power.">
+        <div style="display:grid; grid-template-columns: 68% 1fr; gap: 36px; height: 100%; align-items: center;">
+          <div style="display:flex; align-items:center; gap: 22px; height: 86%;">
+            <svg width="34" height="440" viewBox="0 0 34 440" fill="none" style="flex-shrink:0;">
+              <path d="M28 6 C6 6 6 78 28 78 C6 78 6 150 28 150 C6 150 6 220 28 220 C6 220 6 290 28 290 C6 290 6 362 28 362 C6 362 6 434 28 434" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+
+            <div style="flex:1; display:flex; flex-direction:column; gap:22px;">
+              <h2 class="h1" style="font-size:46px;">You Own the Catalog.<br/>AI Orchestrates the<br/>Experience.</h2>
+
+              <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span class="df-pill">Prompt</span>
+                <span style="font-weight:800;">→</span>
+                <span class="df-pill p-yellow">Firebase AI Logic</span>
+                <span style="font-weight:800;">→</span>
+                <span class="df-pill blue">A2UI</span>
+                <span style="font-weight:800;">→</span>
+                <span class="df-pill ht-green">Text · Widgets · 2D · Shaders · 3D</span>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div class="df-pill" style="justify-content:flex-start; padding:10px 16px;">1. Start simple: Firebase AI Logic + App Check</div>
+                <div class="df-pill" style="justify-content:flex-start; padding:10px 16px;">2. Escape text walls safely with A2UI JSON blueprints</div>
+                <div class="df-pill yellow" style="justify-content:flex-start; padding:10px 16px;">3. With Flutter, it’s up to your imagination ✨</div>
+              </div>
+            </div>
+
+            <svg width="34" height="440" viewBox="0 0 34 440" fill="none" style="flex-shrink:0;">
+              <path d="M6 6 C28 6 28 78 6 78 C28 78 28 150 6 150 C28 150 28 220 6 220 C28 220 28 290 6 290 C28 290 28 362 6 362 C28 362 28 434 6 434" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div style="display:flex; flex-direction:column; justify-content:space-between; align-items:center; height:84%;">
+            <div class="devfest-lockup" data-brace="#EA4335"></div>
+
+            <svg width="160" height="160" viewBox="0 0 160 160" fill="none">
+              <path d="M80 12 V148 M12 80 H148 M32 32 L128 128 M128 32 L32 128" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+
+            <div style="display:flex; gap:16px;">
+              <span style="width:42px;height:42px;border-radius:50%;background:var(--red);border:2px solid #1E1E1E;"></span>
+              <span style="width:42px;height:42px;border-radius:50%;background:var(--red);border:2px solid #1E1E1E;"></span>
+              <span style="width:42px;height:42px;border-radius:50%;background:var(--red);border:2px solid #1E1E1E;"></span>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span class="slide-num-pill">17 / 18</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SLIDE 16: FULLSCREEN LIVE REALISTIC 3D ISLAND + QR CODE    -->
+      <!-- ========================================================= -->
+      <section class="slide" id="slide-16" data-title="Closing &amp; Q&amp;A — Fullscreen Realistic Island" data-time="28:30–30:00 + Q&amp;A"
+        data-notes="Hit 'Encore Fireworks' on your closing thank-you line! Leave this living 60 fps golden-hour Realistic 3D tropical island running on the giant projector throughout Q&A while attendees scan the QR code.">
+        <canvas id="closing-canvas" width="1280" height="720"></canvas>
+
+        <div class="closing-qr-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+            <div class="devfest-lockup xs" data-brace="#FFD427"></div>
+            <span class="devfest-year-pill" style="font-size:12px; padding:3px 10px;">2026</span>
+          </div>
+
+          <div class="h3" style="font-size:28px;">Thank You &amp; Q&amp;A!</div>
+          <div class="mono-sub" style="font-size:13px; color:#333; margin-top:4px;">
+            <strong>Amorn Apichattanakul</strong><br/>Flutter GDE @ KBTG
+          </div>
+
+          <div style="display:flex; align-items:center; gap:16px; margin-top:16px; background:#FFFFFF; border:2px solid #1E1E1E; border-radius:18px; padding:12px;">
+            <svg id="s16-qr-svg" width="112" height="112" viewBox="0 0 29 29" style="flex-shrink:0;"></svg>
+            <div>
+              <div style="font-weight:800; font-size:15px;">Scan for Repo &amp; Live Demo</div>
+              <div class="mono-sub" style="font-size:11px; color:#4A4A4A; margin-top:4px;">github.com/amorn/<br/>flutter_genui_mascot</div>
+              <div style="margin-top:8px;" data-gdg-logo-mini></div>
+            </div>
+          </div>
+
+          <button class="df-btn" style="width:100%; margin-top:14px;" onclick="fireClosingEncore()">🎆 Encore Fireworks (฿20,000)</button>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Hidden Rehearsal Notes Drawer (Press N) -->
+  <div id="notes-drawer">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-family:var(--font-mono); font-size:12px; color:#FFD427;">
+      <span id="notes-slide-title">SLIDE 1</span>
+      <span id="notes-slide-time">0:00–1:00</span>
+    </div>
+    <div id="notes-slide-body" style="font-size:15px; line-height:1.5;"></div>
+  </div>
+
+  <!-- 16-Slide Overview Grid (Press G) -->
+  <div id="grid-overlay">
+    <div style="display:flex; justify-content:space-between; align-items:center; color:#F8FAFC;">
+      <h2 style="font-size:24px; font-weight:800;">From Text to Pixels &amp; Widgets — All 18 Slides</h2>
+      <button class="df-btn secondary" onclick="toggleGrid()">✕ Close (G)</button>
+    </div>
+    <div class="grid-cards" id="grid-cards"></div>
+  </div>
+
+  <!-- Subtle Floating Controls Bar -->
+  <div id="hud-bar">
+    <button onclick="prevSlide()">← Prev</button>
+    <span id="hud-counter" style="padding:0 6px; font-weight:700;">01 / 18</span>
+    <button onclick="nextSlide()">Next →</button>
+    <button onclick="toggleGrid()">⊞ Grid (G)</button>
+    <button onclick="toggleNotes()">📝 Notes (N)</button>
+    <button onclick="toggleTheme()" id="theme-btn">🌙 Dark (T)</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+// Trees in the shared wind (lib/render/wind.dart): the whole tree bends
+// downwind by the square of its height (the base stays put), each tree on
+// its own phase, and the crown flutters a little faster on top. Worn by the
+// island's palms and pines and the hotel's beach palms in place of their
+// own materials, with the same colour.
+material {
+  name: "FoliageSway",
+  shading_model: lit,
+  parameters: [
+    // rgb = linear base colour (times the vertex colour when sway.w is 1).
+    { type: vec4, name: base_color, default: [1.0, 1.0, 1.0, 1.0] },
+    // xy = wind direction * speed (x, z), z = gust 0..1, w = clock (s).
+    { type: vec4, name: wind, default: [0.32, 0.14, 0.5, 0.0] },
+    // x = tree height (object units), y = bend at the top for full wind (m),
+    // z = flutter (m), w = 1 to multiply in the vertex colour.
+    { type: vec4, name: sway, default: [3.0, 0.35, 0.03, 0.0] },
+    // x = roughness, y = surface mode (0=palm bark, 0.25=pine bark, 1=leaf, 2=rock).
+    { type: vec4, name: surface, default: [0.85, 0.0, 0.0, 0.0] },
+    // xyz = direction toward the key light, w = wetness (rain).
+    { type: vec4, name: sun_dir, default: [0.4, 0.5, 0.6, 0.0] },
+    // rgb = key light colour * intensity (0 when unset).
+    { type: vec4, name: sun_color, default: [0.0, 0.0, 0.0, 0.0] },
+  ],
+  varyings: [
+    { type: float, name: v_height },
+    { type: vec3, name: v_local_pos },
+  ],
+}
+
+vertex {
+  void Vertex(inout VertexInputs vertex) {
+    float height = clamp(vertex.position.y / max(material_params.sway.x, 0.01), 0.0, 1.0);
+    v_height = height;
+    v_local_pos = vertex.position;
+    if (material_params.sway.y <= 0.0 && material_params.sway.z <= 0.0) {
+      return;
+    }
+    vec3 root = (vertex.model_transform * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float time = material_params.wind.w;
+    vec2 wind = material_params.wind.xy;
+    float gust = material_params.wind.z;
+    float phase = dot(root.xz, vec2(0.37, 0.21));
+    float sway = 0.7 + 0.6 * gust + 0.35 * sin(time * 1.3 + phase) +
+                 0.15 * sin(time * 2.9 + phase * 1.7);
+    vec2 bend = wind * material_params.sway.y * sway;
+    float k = height * height;
+    vertex.world_position.xz += bend * k;
+    // Keep the trunk about its length as it leans.
+    vertex.world_position.y -= dot(bend, bend) * 0.3 * k;
+    float flutter = material_params.sway.z * k * (0.4 + 0.6 * gust) * length(wind);
+    vertex.world_position += vec3(
+        sin(time * 7.0 + vertex.position.x * 5.0 + phase),
+        0.5 * sin(time * 8.3 + vertex.position.z * 4.0),
+        cos(time * 6.1 + vertex.position.z * 5.0 + phase)) * flutter;
+  }
+}
+
+fragment {
+  // flutter_scene 0.24 defaults material fragments to mediump (half precision
+  // on Mali/Adreno/web).
+  precision highp float;
+
+  // Cheap 3D tri-sine micro-relief noise (zero texture lookups, zero loops).
+  float TriNoise(vec3 q) {
+    return 0.5 + 0.25 * sin(q.x + sin(q.z * 1.3)) +
+           0.25 * cos(q.y * 1.15 - sin(q.x * 0.9 + q.z));
+  }
+
+  void Surface(inout MaterialInputs material) {
+    float wet = material_params.sun_dir.w;
+    float mode = material_params.surface.y;
+    float is_rock = step(1.5, mode);
+    float is_leaf = (1.0 - is_rock) * max(step(0.5, mode), step(0.001, material_params.sway.z));
+    float is_pine_bark = (1.0 - is_rock) * (1.0 - is_leaf) * step(0.15, mode);
+
+    vec3 color = material_params.base_color.rgb;
+    if (material_params.sway.w > 0.5) {
+      color *= GetVertexColor().rgb;
+    }
+
+    vec3 n = normalize(GetWorldNormal());
+    vec3 lp = v_local_pos;
+    vec3 wp = GetWorldPosition();
+    float roughness = material_params.surface.x;
+    float occlusion = mix(0.58, 1.0, v_height);
+    vec3 n_pert = vec3(0.0);
+
+    if (is_rock > 0.5) {
+      // Photoreal weathered volcanic/coastal boulder: multi-scale mineral grain,
+      // fracture grooves, roughness contrast, and mossy top coat.
+      float grain_a = TriNoise(wp * 2.8);
+      float grain_b = TriNoise(wp * 8.5 + vec3(3.1, 1.7, 5.4));
+      float crack = smoothstep(0.76, 0.94, abs(sin(wp.x * 3.4 + wp.z * 2.9 + grain_a * 2.4)));
+      float strata = 0.5 + 0.5 * sin(wp.y * 6.5 + grain_a * 2.2);
+      // Warm weathered stone tinting + dark fracture crevices.
+      vec3 stone = color * (0.76 + 0.32 * grain_a + 0.14 * grain_b) * (0.90 + 0.14 * strata);
+      stone *= 1.0 - 0.36 * crack;
+      // Lush coastal moss clinging to upward-facing boulder ledges.
+      float moss = smoothstep(0.46, 0.84, n.y) * smoothstep(0.32, 0.72, grain_a * 0.75 + 0.25 * grain_b);
+      vec3 moss_col = vec3(0.09, 0.25, 0.06) * (0.82 + 0.36 * grain_b);
+      color = mix(stone, moss_col, moss * 0.72);
+      // Damp shoreline darkening on low coastal rocks.
+      color *= mix(0.72, 1.0, smoothstep(-1.35, -0.55, wp.y));
+      roughness = mix(0.66 + 0.28 * grain_b, 0.92, moss * 0.72);
+      occlusion = clamp((0.68 + 0.32 * smoothstep(-0.3, 0.7, n.y)) * (1.0 - 0.35 * crack), 0.35, 1.0);
+      n_pert = vec3(
+          (grain_b - 0.5) * 0.48 + (crack - 0.5) * 0.28,
+          (strata - 0.5) * 0.22,
+          (grain_a - 0.5) * 0.48 - (crack - 0.5) * 0.24);
+    } else if (is_leaf > 0.5) {
+      // Photoreal palm fronds / tropical foliage: ribbed leaf veins, dappled
+      // chlorophyll variation, waxy cuticle specular, and warm backlit SSS.
+      float vein = sin(lp.x * 18.0 + lp.z * 14.0 + lp.y * 6.0);
+      float dapple = TriNoise(wp * 2.6);
+      float rib = 0.5 + 0.5 * vein;
+      color *= (0.82 + 0.28 * v_height) * (0.86 + 0.24 * dapple) * (0.92 + 0.12 * rib);
+      // Warm sunlit yellow-green tips on upper fronds.
+      color = mix(color, color * vec3(1.18, 1.12, 0.72), smoothstep(0.55, 1.0, v_height) * 0.32);
+      roughness = mix(0.48, 0.68, dapple);
+      n_pert = vec3(vein * 0.18, (dapple - 0.5) * 0.14, cos(lp.z * 16.0 - lp.x * 12.0) * 0.18);
+    } else {
+      // Photoreal palm & pine bark: horizontal leaf-scar rings on palms, deep
+      // vertical bark fissures on pines, plus mossy base grounding.
+      float angle = atan(lp.z, lp.x);
+      float bark_noise = TriNoise(vec3(angle * 2.4, lp.y * 4.5, wp.x * 0.7));
+      float vertical_groove = 0.5 + 0.5 * sin(angle * mix(14.0, 24.0, is_pine_bark) + bark_noise * 2.6);
+      float palm_ring = 0.5 + 0.5 * sin(lp.y * 16.0 + bark_noise * 1.9);
+      float ridge = mix(palm_ring * 0.68 + vertical_groove * 0.32,
+                        vertical_groove * 0.82 + palm_ring * 0.18,
+                        is_pine_bark);
+      color *= 0.66 + 0.48 * ridge;
+      // Subtle warm lichen/moss creeping up the base of tree trunks.
+      float base_moss = (1.0 - smoothstep(0.02, 0.24, v_height)) * smoothstep(0.35, 0.75, bark_noise);
+      color = mix(color, vec3(0.11, 0.22, 0.07), base_moss * 0.58);
+      roughness = mix(0.95, 0.76, ridge);
+      occlusion = clamp(occlusion * (0.68 + 0.32 * ridge), 0.32, 1.0);
+      n_pert = vec3(
+          cos(angle) * (vertical_groove - 0.5) * 0.38,
+          (palm_ring - 0.5) * mix(0.42, 0.18, is_pine_bark),
+          sin(angle) * (vertical_groove - 0.5) * 0.38);
+    }
+
+    color *= (1.0 - 0.18 * wet);
+    material.base_color = vec4(color, 1.0);
+    material.normal = normalize(n + n_pert);
+    material.metallic = 0.0;
+    material.roughness = clamp(mix(roughness, 0.24, wet), 0.15, 0.98);
+    material.specular = mix(is_leaf > 0.5 ? 0.58 : 0.46, 0.78, wet);
+    material.occlusion = occlusion;
+
+    if (is_leaf > 0.5) {
+      vec3 to_light = normalize(material_params.sun_dir.xyz);
+      vec3 v = GetViewDirection();
+      float back_diffuse = clamp(dot(-material.normal, to_light), 0.0, 1.0);
+      float forward_scatter = pow(clamp(dot(-v, to_light), 0.0, 1.0), 3.6);
+      float transmit = (0.35 * back_diffuse + 0.65 * forward_scatter) *
+                       smoothstep(0.22, 0.94, v_height);
+      vec3 leaf_glow = color * vec3(1.16, 1.24, 0.56);
+      material.emissive =
+          leaf_glow * material_params.sun_color.rgb * transmit * 0.28;
+    }
+  }
+}

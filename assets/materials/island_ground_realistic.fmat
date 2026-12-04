@@ -1,0 +1,469 @@
+// Super Ultra Realistic ground: mipmapped CC0 photogrammetry PBR terrain with
+// height-blended biome splatting, triplanar cliff projection, mirror-wet
+// shoreline planar reflections, rain puddles, underwater RGB caustics,
+// nocturnal swash bioluminescence, and sweeping cloud shadows.
+//
+// Sampler budget: exactly 7 custom sampler2D bindings so total bindings stay
+// at <= 16 on Apple Metal alongside the engine's 9 lit + planar_reflection
+// samplers.
+material {
+  name: "IslandGroundRealistic",
+  shading_model: lit,
+  engine_inputs: [planar_reflection],
+  parameters: [
+    { type: float, name: time, default: 0.0 },
+    // x = seaY, y = causticStr, z = bumpStr, w = rainWet.
+    { type: vec4, name: water, default: [-1.35, 1.0, 1.0, 0.0] },
+    // rgb = caustic light reaching seabed, w = night (0..1).
+    { type: vec4, name: caustic_light, default: [1.0, 1.0, 1.0, 0.0] },
+    // x = half-extent in metres (20.0), y = 1.0 when shore_map is active.
+    { type: vec4, name: shore_bounds, default: [20.0, 0.0, 0.0, 0.0] },
+    // xy = wind scroll (uv/s), z = cloud shadow strength, w = world UV scale.
+    { type: vec4, name: cloud_params, default: [0.014, 0.008, 0.28, 0.011] },
+    // xyz = direction toward key light (sun/moon), w = unused.
+    { type: vec4, name: sun_dir, default: [0.4, 0.5, 0.6, 0.0] },
+    // Exactly 7 custom samplers (Metal 16-sampler limit safety).
+    { type: sampler2d, name: sand_albedo, hint: default_white },
+    { type: sampler2d, name: sand_normal, hint: default_normal },
+    { type: sampler2d, name: rock_albedo, hint: default_white },
+    { type: sampler2d, name: rock_normal, hint: default_normal },
+    { type: sampler2d, name: grass_albedo, hint: default_white },
+    { type: sampler2d, name: shore_map, hint: default_black },
+    // R = rock cracks/speckle, G = foam/bubbles, B = caustics, A = cloud shadow.
+    { type: sampler2d, name: masks_cloud, hint: default_black },
+  ],
+}
+
+fragment {
+  precision highp float;
+
+  vec2 RainHash22(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+  }
+
+  // Two-layer expanding raindrop ripples returning world (x, z) normal slope.
+  vec2 RainRings(vec2 p, float time, float scale) {
+    vec2 slope = vec2(0.0);
+    for (int layer = 0; layer < 2; layer++) {
+      vec2 q = p * scale + float(layer) * vec2(0.37, 0.71);
+      vec2 cell = floor(q);
+      vec2 h = RainHash22(cell + float(layer) * 17.3);
+      vec2 d = fract(q) - (0.2 + 0.6 * h);
+      float r = length(d);
+      float age = fract(time * 1.1 + h.x * 7.13 + h.y * 3.7);
+      float x = (r - age * 0.45) / 0.055;
+      float fade = (1.0 - age) * (1.0 - age);
+      slope += d / max(r, 0.001) * (-2.0 * x * exp(-x * x)) * fade * 0.09;
+    }
+    return slope;
+  }
+
+  float Luminance(vec3 c) {
+    return dot(c, vec3(0.2126, 0.7152, 0.0722));
+  }
+
+  vec3 DecodeNormal(vec4 texel) {
+    return texel.xyz * 2.0 - 1.0;
+  }
+
+  // Orthogonal world-space tangent frame perturbation safe on vertical cliffs.
+  vec3 PerturbWorldNormal(vec3 n, vec3 tangent_normal, float strength) {
+    vec3 ref_axis = abs(n.x) < 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+    vec3 t = normalize(ref_axis - n * dot(n, ref_axis));
+    vec3 b = cross(t, n);
+    return normalize(n * max(tangent_normal.z, 0.05) +
+                     (t * tangent_normal.x + b * tangent_normal.y) * strength);
+  }
+
+  float SchlickFresnel(float cos_theta) {
+    return 0.02 + 0.98 * pow(max(1.0 - cos_theta, 0.0), 5.0);
+  }
+
+  // Height-blended splatting: offsets geometric biome weights by texture relief
+  // height so sand fills rock crevices and turf edges stay crisp.
+  vec4 HeightBlend4(vec4 weights, vec4 heights, float contrast) {
+    vec4 mask = step(vec4(0.001), weights);
+    vec4 score = weights + heights * mask * contrast;
+    float max_score = max(max(score.x, score.y), max(score.z, score.w));
+    vec4 sharp = max(score - (max_score - contrast), vec4(0.0)) * mask;
+    float total = sharp.x + sharp.y + sharp.z + sharp.w;
+    return total > 1e-5 ? sharp / total : weights;
+  }
+
+  // Shared planar reflection capture anchored at seaY (zero extra pass).
+  vec4 SamplePlanarReflection(vec3 world_position, vec2 distortion) {
+    if (planar_reflection_info.params.x < 0.5) {
+      return vec4(0.0);
+    }
+    vec4 clip = planar_reflection_info.view_projection *
+                vec4(world_position, 1.0);
+    if (clip.w <= 0.0) {
+      return vec4(0.0);
+    }
+    vec2 uv = vec2(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w);
+    uv = clamp(uv + distortion, vec2(0.001), vec2(0.999));
+    return vec4(textureLod(planar_reflection, uv, 0.0).rgb, 1.0);
+  }
+
+  void Surface(inout MaterialInputs material) {
+    vec3 p = GetWorldPosition();
+    vec3 geometric = normalize(GetWorldNormal());
+    vec4 vertex_color = GetVertexColor();
+    float sea = material_params.water.x;
+    float time = material_params.time;
+    float h = p.y;
+
+    // Take derivatives in uniform control flow for all conditional textureGrad
+    // fetches (mipmapped photogrammetry + triplanar cliff sampling).
+    vec2 dpdx = dFdx(p.xz);
+    vec2 dpdy = dFdy(p.xz);
+    vec3 dwdx = dFdx(p);
+    vec3 dwdy = dFdy(p);
+
+    // Multi-scale variation & masks from masks_cloud (R=cracks/speckle,
+    // G=foam/bubbles, B=caustics, A=cloud shadow density).
+    vec4 macro = texture(masks_cloud, p.xz * 0.0071 + vec2(0.13, 0.71));
+    vec4 patches = texture(masks_cloud, p.xz * 0.043 + vec2(0.61, 0.27));
+    vec4 grain = texture(masks_cloud, p.xz * 0.37);
+
+    float slope = clamp(1.0 - geometric.y, 0.0, 1.0);
+
+    // Synchronized coastal swash wetness & drying memory matching ocean_realistic.
+    float coast_radius = length(p.xz);
+    float cove_angle = atan(p.z, p.x);
+    float swash_cycle = fract(time * 0.24 - coast_radius * 0.045 +
+                              0.12 * sin(cove_angle * 3.0 + 0.7) +
+                              0.06 * cos(cove_angle * 5.0 - 0.4));
+    float swash_reach = swash_cycle < 0.30
+        ? pow(max(sin((swash_cycle / 0.30) * 1.5707963), 0.0), 0.70)
+        : pow(max(cos(((swash_cycle - 0.30) / 0.70) * 1.5707963), 0.0), 1.45);
+    float swash_memory = swash_cycle < 0.30
+        ? swash_reach
+        : exp(-(swash_cycle - 0.30) * 2.1);
+
+    // Same-frame coastal persistence map (R=wet, G=foam, B=footprints/wake).
+    vec4 shore_persist = vec4(0.0);
+    if (material_params.shore_bounds.y > 0.5) {
+      float half_ext = max(material_params.shore_bounds.x, 1.0);
+      vec2 shore_uv = p.xz / (half_ext * 2.0) + 0.5;
+      if (shore_uv.x > 0.0 && shore_uv.x < 1.0 &&
+          shore_uv.y > 0.0 && shore_uv.y < 1.0) {
+        shore_persist = textureLod(shore_map, shore_uv, 0.0);
+      }
+    }
+
+    float under = 1.0 - smoothstep(sea - 0.15, sea + 0.05, h);
+    float dynamic_wet_top = sea + 0.34 + 0.34 * max(swash_memory, shore_persist.r) +
+                            0.18 * patches.g;
+    float wet = (1.0 - under) *
+                max(1.0 - smoothstep(sea + 0.02, dynamic_wet_top, h),
+                    shore_persist.r * 0.92);
+    float swash_film = (1.0 - under) *
+                       max((1.0 - smoothstep(sea + 0.01,
+                                             sea + 0.14 + 0.24 * swash_reach + 0.06 * patches.g, h)) *
+                               (0.45 + 0.55 * swash_memory),
+                           shore_persist.r * 0.72 * (1.0 - smoothstep(sea + 0.05, sea + 0.60, h)));
+
+    // Dissolving stranded beach foam lace during backwash (gated so lawn, rock,
+    // and deep seabed pixels skip 2 masks_cloud fetches).
+    float recede_age = clamp((swash_cycle - 0.28) / 0.72, 0.0, 1.0);
+    float beach_foam_band = (1.0 - under) *
+                            smoothstep(sea + 0.01, sea + 0.09, h) *
+                            (1.0 - smoothstep(sea + 0.10, sea + 0.28 + 0.16 * swash_reach, h));
+    float stranded_foam = 0.0;
+    if (beach_foam_band > 0.001 || shore_persist.g > 0.001) {
+      float sand_lace = textureGrad(masks_cloud, p.xz * 0.68 + vec2(time * 0.015, -time * 0.012),
+                                    dpdx * 0.68, dpdy * 0.68).b;
+      float sand_bubbles = textureGrad(masks_cloud, p.xz * 1.45 - vec2(time * 0.02, 0.0),
+                                       dpdx * 1.45, dpdy * 1.45).g;
+      float beach_dissolve = smoothstep(0.28 + 0.55 * recede_age,
+                                        0.50 + 0.55 * recede_age,
+                                        sand_lace * 0.65 + sand_bubbles * 0.55);
+      float persist_foam_dissolve = smoothstep(0.24, 0.64, sand_lace * 0.7 + sand_bubbles * 0.5);
+      stranded_foam = clamp(
+          beach_foam_band * beach_dissolve * (1.0 - recede_age * 0.85) * 0.68 +
+              shore_persist.g * persist_foam_dissolve * (1.0 - under) * 0.75,
+          0.0, 1.0);
+    }
+
+    // Base geometric biome weights before height-blended splatting.
+    float sand_raw = 1.0 - smoothstep(-0.24, -0.05, h + (patches.g - 0.5) * 0.14);
+    float rock_raw = clamp(
+        max(vertex_color.r * smoothstep(0.18, 0.54, vertex_color.r + grain.r * 0.35),
+            smoothstep(0.35, 0.70, slope)),
+        0.0, 1.0);
+    float dirt_raw = vertex_color.g *
+                     smoothstep(0.15, 0.55, vertex_color.g + (grain.g - 0.5) * 0.55) *
+                     (1.0 - sand_raw) * (1.0 - rock_raw * 0.75);
+    float grass_raw = max(1.0 - sand_raw, 0.0) * (1.0 - rock_raw) * (1.0 - dirt_raw);
+    vec4 base_weights = vec4(grass_raw, dirt_raw, sand_raw * (1.0 - rock_raw), rock_raw);
+    float w_sum = base_weights.x + base_weights.y + base_weights.z + base_weights.w;
+    base_weights = w_sum > 1e-5 ? base_weights / w_sum : vec4(0.0, 0.0, 1.0, 0.0);
+
+    // ---- Photogrammetry Grass & Dirt Trail ----
+    mat2 spin = mat2(0.8, -0.6, 0.6, 0.8);
+    vec3 grass_color = vec3(0.08, 0.22, 0.05);
+    float grass_height = 0.5;
+    vec3 grass_n_tangent = vec3(0.0, 0.0, 1.0);
+    float lawn_raw = base_weights.x + base_weights.y;
+    if (lawn_raw > 0.001) {
+      vec3 g_tex = textureGrad(grass_albedo, p.xz * 0.24, dpdx * 0.24, dpdy * 0.24).rgb;
+      float dry_patch = smoothstep(0.34, 0.76, patches.g * 0.65 + macro.g * 0.55);
+      vec3 tropical_tint = mix(vec3(0.88, 1.08, 0.82), vec3(1.16, 1.04, 0.72), dry_patch);
+      float macro_breakup = 0.82 + 0.24 * grain.g + 0.10 * patches.r + 0.10 * (macro.r - 0.5);
+      grass_color = g_tex * tropical_tint * macro_breakup;
+      float g_lum = Luminance(g_tex);
+      grass_height = clamp(g_lum * 1.45 + grain.g * 0.24, 0.0, 1.0);
+      // Analytical micro-normal for turf from albedo luminance + already-fetched
+      // masks_cloud patches/grain (zero dFdx/dFdy inside conditional branch).
+      float clump_relief = (g_lum - 0.20) + (patches.r - 0.5) * 0.28;
+      grass_n_tangent = normalize(vec3(
+          clamp((grain.r - 0.5) * 0.55 + clump_relief * 0.85, -0.7, 0.7),
+          clamp((grain.g - 0.5) * 0.55 - clump_relief * 0.65, -0.7, 0.7),
+          1.0));
+    }
+
+    vec3 dirt_color = vec3(0.22, 0.15, 0.085) * (0.82 + 0.36 * grain.g);
+    dirt_color = mix(dirt_color, vec3(0.34, 0.28, 0.21), grain.r * 0.45);
+    float dirt_height = clamp(0.30 + grain.g * 0.42 + grain.r * 0.16, 0.0, 1.0);
+
+    // ---- Photogrammetry Coral Sand & Seabed ----
+    vec3 sand_tex_col = vec3(0.66, 0.54, 0.36);
+    vec3 sand_n_tangent = vec3(0.0, 0.0, 1.0);
+    float sand_height = 0.48;
+    float sand_ripple_crest = 0.5;
+    if (base_weights.z > 0.001 || under > 0.001) {
+      vec3 s_tex = textureGrad(sand_albedo, p.xz * 0.24, dpdx * 0.24, dpdy * 0.24).rgb;
+      sand_tex_col = s_tex * (0.90 + 0.14 * grain.g + 0.08 * patches.g);
+      vec3 sn = DecodeNormal(textureGrad(sand_normal, spin * p.xz * 0.28,
+                                         spin * dpdx * 0.28, spin * dpdy * 0.28));
+      sn.xy = sn.xy * (0.85 + 0.30 * patches.g) + (grain.rg - 0.5) * 0.12;
+      sand_n_tangent = normalize(sn);
+      sand_ripple_crest = clamp(0.5 + sand_n_tangent.x * 0.65 + sand_n_tangent.y * 0.45, 0.0, 1.0);
+      sand_height = clamp(Luminance(sand_tex_col) * 0.92 + sand_ripple_crest * 0.18, 0.0, 1.0);
+    }
+
+    // Compressed dark footprints trailing behind the character on sand.
+    float footprint = clamp(shore_persist.b * (1.0 - under), 0.0, 1.0);
+    vec3 sand_color = sand_tex_col * vec3(1.04, 0.98, 0.88) * (1.0 - footprint * 0.34);
+    vec3 wet_sand = sand_color * mix(vec3(0.58, 0.48, 0.38),
+                                     vec3(0.45, 0.38, 0.30), swash_film);
+    vec3 sea_sand = sand_tex_col * vec3(0.92, 0.90, 0.78) * (0.86 + 0.24 * sand_ripple_crest);
+
+    // ---- Photogrammetry Coastal Rock with Triplanar Cliff Projection ----
+    vec3 rock_color = vec3(0.27, 0.26, 0.24);
+    vec3 rock_world_normal = geometric;
+    float rock_height = 0.62;
+    float cracks = grain.r * (1.0 - 0.85 * under);
+    float bump = material_params.water.z;
+    if (base_weights.w > 0.001) {
+      const float kRockScale = 0.24;
+      vec3 r_xz = textureGrad(rock_albedo, p.xz * kRockScale,
+                              dpdx * kRockScale, dpdy * kRockScale).rgb;
+      vec3 rock_tex = r_xz;
+      vec3 rock_n = geometric;
+      float rb = bump * 1.15;
+
+      // Triplanar albedo + single dominant-axis cliff normal on steep slopes
+      // (slope > 0.35) eliminates vertical stretching while cutting 3 rock_normal
+      // fetches down to 1 on steep faces (2 in the narrow 0.35..0.62 blend band).
+      if (slope > 0.35) {
+        float tri_blend = smoothstep(0.35, 0.62, slope);
+        vec3 tri_w = pow(max(abs(geometric), vec3(1e-4)), vec3(4.0));
+        tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 1e-4);
+
+        vec3 r_x = textureGrad(rock_albedo, p.zy * kRockScale,
+                               dwdx.zy * kRockScale, dwdy.zy * kRockScale).rgb;
+        vec3 r_z = textureGrad(rock_albedo, p.xy * kRockScale,
+                               dwdx.xy * kRockScale, dwdy.xy * kRockScale).rgb;
+        vec3 tri_albedo = r_x * tri_w.x + r_xz * tri_w.y + r_z * tri_w.z;
+        rock_tex = mix(rock_tex, tri_albedo, tri_blend);
+
+        bool x_dom = abs(geometric.x) >= abs(geometric.z);
+        vec2 side_uv = (x_dom ? p.zy : p.xy) * kRockScale;
+        vec2 side_dx = (x_dom ? dwdx.zy : dwdx.xy) * kRockScale;
+        vec2 side_dy = (x_dom ? dwdy.zy : dwdy.xy) * kRockScale;
+        vec3 rn_side = DecodeNormal(textureGrad(rock_normal, side_uv, side_dx, side_dy));
+        vec3 wn_side = x_dom
+            ? vec3(geometric.x, geometric.y + rn_side.y * rb, geometric.z + rn_side.x * rb)
+            : vec3(geometric.x + rn_side.x * rb, geometric.y + rn_side.y * rb, geometric.z);
+        vec3 cliff_n = normalize(wn_side);
+
+        if (tri_blend < 0.999) {
+          vec3 rn_xz = DecodeNormal(textureGrad(rock_normal, p.xz * kRockScale,
+                                                dpdx * kRockScale, dpdy * kRockScale));
+          vec3 flat_n = PerturbWorldNormal(geometric, rn_xz, rb);
+          rock_n = normalize(mix(flat_n, cliff_n, tri_blend));
+        } else {
+          rock_n = cliff_n;
+        }
+      } else {
+        vec3 rn_xz = DecodeNormal(textureGrad(rock_normal, p.xz * kRockScale,
+                                              dpdx * kRockScale, dpdy * kRockScale));
+        rock_n = PerturbWorldNormal(geometric, rn_xz, rb);
+      }
+
+      rock_color = rock_tex * (0.84 + 0.32 * patches.g);
+      rock_color *= 1.0 - 0.42 * cracks;
+      // Dark tide-line moisture band on coastal rocks near seaY.
+      rock_color *= mix(1.0, 0.56, 1.0 - smoothstep(sea, sea + 0.65, h));
+      rock_world_normal = rock_n;
+      rock_height = clamp(Luminance(rock_tex) * 1.30 + (1.0 - cracks) * 0.28, 0.0, 1.0);
+    }
+
+    // Height-blended splat weights: x=grass, y=dirt, z=sand, w=rock.
+    vec4 h_weights = HeightBlend4(
+        base_weights,
+        vec4(grass_height, dirt_height, sand_height, rock_height),
+        0.22);
+    float w_grass = h_weights.x;
+    float w_dirt = h_weights.y;
+    float w_sand = h_weights.z;
+    float w_rock = h_weights.w;
+
+    // Sweeping cloud shadows from masks_cloud.a synchronized with ocean_realistic.
+    vec3 key_dir = normalize(material_params.sun_dir.xyz);
+    float rain_wet = material_params.water.w * (1.0 - under);
+    float cloud_str = material_params.cloud_params.z *
+                      smoothstep(0.02, 0.18, key_dir.y) *
+                      (1.0 - material_params.caustic_light.w) *
+                      (1.0 - rain_wet * 0.85);
+    float cloud_shadow = 1.0;
+    if (cloud_str > 0.001) {
+      float c_scale = material_params.cloud_params.w;
+      vec2 cloud_uv = p.xz * c_scale +
+                      material_params.cloud_params.xy * time +
+                      key_dir.xz * 0.04;
+      float cloud_cov = textureGrad(masks_cloud, cloud_uv,
+                                    dpdx * c_scale, dpdy * c_scale).a;
+      float cloud_mask = smoothstep(0.36, 0.78, cloud_cov);
+      cloud_shadow = mix(1.0, 1.0 - cloud_str, cloud_mask);
+    }
+
+    // Quartz/shell micro-sparkles on sunlit dry beach sand within 16 m.
+    float dry_sand_weight = w_sand * (1.0 - wet) * (1.0 - under);
+    float sand_sparkle = 0.0;
+    if (dry_sand_weight > 0.01) {
+      float view_dist = length(v_viewvector);
+      float sparkle_fade = 1.0 - smoothstep(3.5, 16.0, view_dist);
+      if (sparkle_fade > 0.0) {
+        vec2 grain_cell = floor(p.xz * 48.0);
+        vec2 gh = RainHash22(grain_cell);
+        vec3 view_dir = GetViewDirection();
+        float glint_align = fract(gh.x * 13.7 + view_dir.x * 3.1 + view_dir.z * 2.7);
+        float glint = smoothstep(0.92, 0.995, gh.y) *
+                      smoothstep(0.82, 0.98, glint_align);
+        sand_sparkle = glint * sparkle_fade * dry_sand_weight *
+                       (0.6 + 0.4 * sand_ripple_crest) * cloud_shadow;
+      }
+    }
+
+    // Composite shore & biome albedo.
+    vec3 shore_col = mix(mix(sand_color, wet_sand, wet), sea_sand, under);
+    shore_col = mix(shore_col, vec3(0.92, 0.95, 0.97), stranded_foam * w_sand);
+    vec3 albedo = grass_color * w_grass +
+                  dirt_color * w_dirt +
+                  (shore_col + vec3(0.34, 0.29, 0.22) * sand_sparkle) * w_sand +
+                  rock_color * w_rock;
+
+    // ---- Roughness ----
+    float grass_rough = clamp(0.84 + (0.5 - grass_height) * 0.22, 0.72, 0.96);
+    float rock_rough = clamp(0.66 + (0.5 - rock_height) * 0.30 + cracks * 0.18, 0.45, 0.95);
+    float wet_roughness = mix(0.20, 0.045, swash_film);
+    float dry_sand_rough = mix(0.82 - 0.42 * sand_sparkle, 0.32, footprint * 0.85);
+    float shore_rough = mix(mix(dry_sand_rough, wet_roughness, wet), 0.56, under);
+    shore_rough = mix(shore_rough, 0.78, stranded_foam);
+    float roughness = grass_rough * w_grass +
+                      0.93 * w_dirt +
+                      shore_rough * w_sand +
+                      rock_rough * w_rock;
+
+    // ---- Relief Normals ----
+    vec3 n = geometric;
+    if (w_grass + w_dirt > 0.001) {
+      n = PerturbWorldNormal(n, grass_n_tangent, bump * (w_grass * 0.75 + w_dirt * 0.55));
+    }
+    if (w_sand > 0.001) {
+      float sand_bump = bump * w_sand * (1.0 - wet * 0.50 - swash_film * 0.42) * 0.92;
+      n = PerturbWorldNormal(n, sand_n_tangent, sand_bump);
+    }
+    if (w_rock > 0.001) {
+      n = normalize(mix(n, rock_world_normal, w_rock));
+    }
+
+    // ---- Rain Wetness & Puddles with RainRings ----
+    if (rain_wet > 0.001) {
+      float low = 1.0 - smoothstep(0.20, 0.35, macro.g + 0.25 * patches.g);
+      float puddle = rain_wet * low * clamp(w_dirt + 0.38 * w_grass, 0.0, 1.0) *
+                     (1.0 - w_rock) * (1.0 - w_sand);
+      albedo *= mix(1.0, 0.62, rain_wet);
+      albedo *= mix(1.0, 0.54, puddle);
+      roughness = mix(roughness, roughness * 0.64, rain_wet);
+      roughness = mix(roughness, 0.08, puddle);
+      vec2 rings = RainRings(p.xz, time, 3.0) * puddle;
+      n = normalize(mix(n, geometric, puddle) + vec3(rings.x, 0.0, rings.y));
+    }
+
+    // Apply sweeping cloud shadow modulation to sunlit terrain.
+    albedo *= mix(1.0, cloud_shadow, 0.88);
+
+    // ---- Mirror-Wet Shoreline Planar Reflections (shared ocean capture) ----
+    vec3 emissive = vec3(0.0);
+    float shore_plane_fade = (1.0 - under) * (1.0 - smoothstep(sea + 0.04, sea + 0.55, h));
+    float wet_mirror = clamp(
+        swash_film * shore_plane_fade * (1.0 - w_rock * 0.80) * (1.0 - stranded_foam * 0.85),
+        0.0, 1.0);
+    float mirror_alpha = 0.0;
+    if (wet_mirror > 0.01 && planar_reflection_info.params.x > 0.5) {
+      vec3 view = GetViewDirection();
+      float n_dot_v = clamp(dot(n, view), 0.0, 1.0);
+      float fresnel = SchlickFresnel(n_dot_v);
+      vec2 wet_distort = (n.xz - geometric.xz) * 0.028;
+      vec3 reflect_pos = vec3(p.x, mix(sea, p.y, 0.35), p.z);
+      vec4 planar = SamplePlanarReflection(reflect_pos, wet_distort);
+      if (planar.a > 0.5) {
+        float mirror_weight = wet_mirror * clamp(fresnel * 1.18 + 0.06, 0.0, 0.86);
+        emissive += planar.rgb * mirror_weight;
+        albedo *= 1.0 - mirror_weight * 0.52;
+        mirror_alpha = wet_mirror;
+      }
+    }
+
+    // ---- Underwater RGB-Dispersed Caustics & Nocturnal Bioluminescence ----
+    if (under > 0.0) {
+      vec2 drift_a = vec2(time * 0.05, time * 0.031);
+      vec2 drift_b = vec2(-time * 0.04, time * 0.047);
+      float layer_a = textureGrad(masks_cloud, p.xz * 0.53 + drift_a,
+                                  dpdx * 0.53, dpdy * 0.53).b;
+      float layer_b = textureGrad(masks_cloud, p.xz * 0.42 + drift_b + vec2(0.5, 0.3),
+                                  dpdx * 0.42, dpdy * 0.42).b;
+      float raw_caustic = min(layer_a, layer_b) * 1.65 + layer_a * layer_b * 0.95;
+      float caustic = raw_caustic * (0.65 + 0.55 * raw_caustic);
+      float split = (layer_a - layer_b) * 0.35;
+      vec3 chroma = vec3(1.0 + split, 1.0, 1.0 - split);
+      float view_fade = 1.0 - smoothstep(12.0, 48.0, length(v_viewvector));
+      float depth_fade = exp(-(sea - h) * 0.20) * view_fade;
+      emissive += albedo * caustic * chroma * depth_fade * under *
+                  material_params.caustic_light.rgb *
+                  material_params.water.y * cloud_shadow;
+    } else if ((swash_film > 0.0 || shore_persist.b > 0.05) &&
+               material_params.caustic_light.w > 0.35) {
+      float bio_night = smoothstep(0.35, 0.90, material_params.caustic_light.w);
+      float bio_swash = (swash_film * w_sand + shore_persist.b * 0.65) *
+                        bio_night * (0.4 + 0.6 * grain.b);
+      emissive += vec3(0.03, 0.44, 0.82) * bio_swash * 0.20;
+    }
+
+    float base_spec = mix(0.50, 0.82, swash_film * w_sand);
+    material.base_color = vec4(albedo, 1.0);
+    material.normal = n;
+    material.metallic = 0.0;
+    material.roughness = clamp(roughness, 0.045, 1.0);
+    material.specular = mix(base_spec, 0.22, mirror_alpha);
+    material.occlusion = mix(1.0, 0.68 + 0.32 * grass_height, w_grass + w_dirt * 0.5) *
+                         (1.0 - 0.42 * cracks * w_rock);
+    material.emissive = emissive;
+  }
+}

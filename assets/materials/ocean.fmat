@@ -1,0 +1,355 @@
+// Super Ultra sea: clear water you can see the seabed through.
+//
+// Vertex: four Gerstner waves, the exact WaterSurfaceComponent formula, fed
+// from lib/tabs/scene/super_ultra/ocean_waves.dart so buoys on the CPU ride
+// the same surface (a unit test pins the two together).
+//
+// Fragment: refracts the opaque scene behind the surface (scene_color),
+// tints it by how much water it passed through (scene_depth, Beer-Lambert),
+// mirrors the scene above it (planar_reflection), and mixes the two by
+// Fresnel. Foam gathers where the water is thin (the surf line) and on crests.
+// The water's own colour goes in `emissive`; `specular` hands reflection
+// back to the engine's IBL whenever no planar capture is bound (e.g. inside
+// another capture).
+material {
+  name: "IslandOcean",
+  shading_model: lit,
+  blending: alpha,
+  culling: back,
+  // No depth write: a depth-writing translucent is patched into the prepass
+  // depth (TranslucentDepthPatchPass), so scene_depth would return the water
+  // surface itself and every pixel would read as zero-thickness water.
+  depth_write: false,
+  engine_inputs: [scene_color, scene_depth, planar_reflection],
+  parameters: [
+    { type: float, name: time, default: 0.0 },
+    // Column i: (dir.x, dir.z, amplitude, k) of wave i (0..3).
+    { type: mat4, name: wave_shape },
+    // Column i: (omega, q * amplitude, q * k * amplitude, 0) of wave i (0..3).
+    { type: mat4, name: wave_motion },
+    // Extra directional Gerstner waves 4 & 5 for crisp wind chop.
+    { type: vec4, name: wave_shape_4, default: [0.0, 0.0, 0.0, 0.0] },
+    { type: vec4, name: wave_motion_4, default: [0.0, 0.0, 0.0, 0.0] },
+    { type: vec4, name: wave_shape_5, default: [0.0, 0.0, 0.0, 0.0] },
+    { type: vec4, name: wave_motion_5, default: [0.0, 0.0, 0.0, 0.0] },
+    // x = fade start radius, y = fade end radius (waves), z/w = alpha fade.
+    { type: vec4, name: fade, default: [70.0, 150.0, 250.0, 318.0] },
+    // Linear body colours of shallow and deep water (before lighting).
+    { type: vec4, name: shallow_color, default: [0.04, 0.36, 0.34, 1.0] },
+    { type: vec4, name: deep_color, default: [0.004, 0.035, 0.075, 1.0] },
+    // rgb = absorption per metre, w = in-scatter density per metre.
+    // Tuned for crystal-clear tropical shallows so seabed sand, starfish & fish
+    // read clearly through the turquoise shelf before deepening into navy.
+    { type: vec4, name: absorption, default: [0.24, 0.042, 0.030, 0.065] },
+    // rgb = light reaching the water body (sun + sky), set from Dart.
+    { type: vec4, name: water_light, default: [1.0, 1.0, 1.0, 1.0] },
+    // xyz = direction toward active sun/moon key light, w = glitter strength.
+    { type: vec4, name: sun_dir, default: [0.4, 0.5, 0.6, 1.0] },
+    // x = ripple strength, y = refraction strength, z = reflection distortion.
+    { type: vec4, name: ripple, default: [0.34, 0.06, 0.018, 0.0] },
+    // x = surf-line width (m), y = crest foam height, z = foam amount.
+    { type: vec4, name: foam, default: [0.55, 0.13, 1.0, 0.0] },
+    { type: sampler2d, name: ripple_normal, hint: default_normal },
+    { type: sampler2d, name: foam_texture, hint: default_black },
+    // 0.24.6: RenderStage.beforeScene coastal persistence map (r=wet, g=foam, b=wake).
+    { type: sampler2d, name: shore_map, hint: default_black },
+    // x = half-extent in metres (20.0), y = 1.0 when shore_map is active.
+    { type: vec4, name: shore_bounds, default: [20.0, 0.0, 0.0, 0.0] },
+  ],
+  varyings: [
+    { type: float, name: v_crest },
+  ],
+}
+
+vertex {
+  void GerstnerWave(vec4 shape, vec4 motion, vec2 p, float time,
+                    inout vec3 displacement, inout vec3 tangent,
+                    inout vec3 binormal) {
+    if (shape.z <= 0.0) {
+      return;
+    }
+    float phase = shape.w * dot(shape.xy, p) - motion.x * time;
+    float c = cos(phase);
+    float s = sin(phase);
+    displacement += vec3(motion.y * shape.x * c, shape.z * s,
+                         motion.y * shape.y * c);
+    float ka = shape.w * shape.z;
+    tangent += vec3(-motion.z * shape.x * shape.x * s, shape.x * ka * c,
+                    -motion.z * shape.x * shape.y * s);
+    binormal += vec3(-motion.z * shape.x * shape.y * s, shape.y * ka * c,
+                     -motion.z * shape.y * shape.y * s);
+  }
+
+  void Vertex(inout VertexInputs vertex) {
+    vec2 p = vertex.world_position.xz;
+    float time = material_params.time;
+    vec3 displacement = vec3(0.0);
+    vec3 tangent = vec3(1.0, 0.0, 0.0);
+    vec3 binormal = vec3(0.0, 0.0, 1.0);
+    GerstnerWave(material_params.wave_shape[0], material_params.wave_motion[0],
+                 p, time, displacement, tangent, binormal);
+    GerstnerWave(material_params.wave_shape[1], material_params.wave_motion[1],
+                 p, time, displacement, tangent, binormal);
+    GerstnerWave(material_params.wave_shape[2], material_params.wave_motion[2],
+                 p, time, displacement, tangent, binormal);
+    GerstnerWave(material_params.wave_shape[3], material_params.wave_motion[3],
+                 p, time, displacement, tangent, binormal);
+    GerstnerWave(material_params.wave_shape_4, material_params.wave_motion_4,
+                 p, time, displacement, tangent, binormal);
+    GerstnerWave(material_params.wave_shape_5, material_params.wave_motion_5,
+                 p, time, displacement, tangent, binormal);
+    // GTA-style coastal swash surge: near the island rim (r ~ 8..19 m), an
+    // asymmetric wave surges briskly up the beach slope and draws back slowly.
+    float radius = length(p);
+    float coast_band = smoothstep(22.0, 13.5, radius) * smoothstep(5.5, 9.5, radius);
+    float cove_phase = atan(p.y, p.x);
+    float swash_t = fract(time * 0.24 - radius * 0.045 +
+                          0.12 * sin(cove_phase * 3.0 + 0.7) +
+                          0.06 * cos(cove_phase * 5.0 - 0.4));
+    // Fast run-up (0..0.30), smooth hold, slow backwash (0.30..1.0).
+    float runup = swash_t < 0.30
+        ? pow(sin((swash_t / 0.30) * 1.5707963), 0.72)
+        : pow(cos(((swash_t - 0.30) / 0.70) * 1.5707963), 1.35);
+    displacement.y += coast_band * (runup - 0.28) * 0.14;
+    // Far out the grid is too coarse to carry the waves; fade them so they do
+    // not alias into noise at the horizon.
+    float keep = 1.0 - smoothstep(material_params.fade.x, material_params.fade.y,
+                                  radius);
+    displacement *= keep;
+    vec3 normal = normalize(cross(binormal, tangent));
+    vertex.world_position += displacement;
+    vertex.world_normal = normalize(mix(vec3(0.0, 1.0, 0.0), normal, keep));
+    v_crest = displacement.y;
+  }
+}
+
+fragment {
+  // flutter_scene 0.24 defaults material fragments to mediump (half precision
+  // on Mali/Adreno/web). This body computes positions, phases and hashes.
+  precision highp float;
+  vec2 RainHash22(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+  }
+
+  // Raindrop rings: in each cell of two offset grids, one ring expands from
+  // a random point on its own clock and fades. Returns a slope to add to the
+  // surface normal (x, z).
+  vec2 RainRings(vec2 p, float time, float scale) {
+    vec2 slope = vec2(0.0);
+    for (int layer = 0; layer < 2; layer++) {
+      vec2 q = p * scale + float(layer) * vec2(0.37, 0.71);
+      vec2 cell = floor(q);
+      vec2 h = RainHash22(cell + float(layer) * 17.3);
+      vec2 d = fract(q) - (0.2 + 0.6 * h);
+      float r = length(d);
+      float age = fract(time * 1.1 + h.x * 7.13 + h.y * 3.7);
+      float x = (r - age * 0.45) / 0.055;
+      float fade = (1.0 - age) * (1.0 - age);
+      slope += d / max(r, 0.001) * (-2.0 * x * exp(-x * x)) * fade * 0.09;
+    }
+    return slope;
+  }
+
+  float SchlickFresnel(float cos_theta) {
+    return 0.02 + 0.98 * pow(1.0 - cos_theta, 5.0);
+  }
+
+  // The planar capture at this surface point, with a screen-space nudge so
+  // ripples break the mirror up. a == 0 when no capture is bound.
+  vec4 SamplePlanarReflection(vec3 world_position, vec2 distortion) {
+    if (planar_reflection_info.params.x < 0.5) {
+      return vec4(0.0);
+    }
+    vec4 clip = planar_reflection_info.view_projection *
+                vec4(world_position, 1.0);
+    if (clip.w <= 0.0) {
+      return vec4(0.0);
+    }
+    vec2 uv = vec2(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w);
+    uv = clamp(uv + distortion, vec2(0.001), vec2(0.999));
+    return vec4(texture(planar_reflection, uv).rgb, 1.0);
+  }
+
+  void Surface(inout MaterialInputs material) {
+    vec3 p = GetWorldPosition();
+    float time = material_params.time;
+    float view_distance = length(v_viewvector);
+    vec3 view = GetViewDirection();
+
+    // Ripples: two scrolling layers of the tileable wave normal map.
+    float near = 1.0 - smoothstep(20.0, 90.0, view_distance);
+    vec2 uv_a = p.xz * 0.085 + vec2(time * 0.021, time * 0.012);
+    vec2 uv_b = p.xz * 0.029 + vec2(-time * 0.010, time * 0.015);
+    vec3 ripple_a = texture(ripple_normal, uv_a).xyz * 2.0 - 1.0;
+    vec3 ripple_b = texture(ripple_normal, uv_b).xyz * 2.0 - 1.0;
+    vec2 slope = (ripple_a.xy * 0.6 + ripple_b.xy) * material_params.ripple.x *
+                 mix(0.3, 1.0, near);
+    // Rain: rings across the whole sea (ripple.w is how hard it rains),
+    // faded out with distance; past 90 m they would be multiplied by zero.
+    float rain = material_params.ripple.w;
+    if (rain > 0.001 && near > 0.0) {
+      slope += RainRings(p.xz, time, 2.3) * rain * near;
+    }
+    vec3 normal = normalize(normalize(GetWorldNormal()) +
+                            vec3(slope.x, 0.0, slope.y));
+
+    float n_dot_v = clamp(dot(normal, view), 0.0, 1.0);
+    float fresnel = SchlickFresnel(n_dot_v);
+
+    // How much water lies behind this fragment, along the view axis. The
+    // refraction offset is dropped where it would pull in something in front
+    // of the water (the classic refraction halo around a shoreline object).
+    float surface_depth = GetFragmentViewDepth();
+    vec2 refraction = slope * material_params.ripple.y;
+    float scene_depth = GetSceneDepth(refraction);
+    if (scene_depth < surface_depth) {
+      refraction = vec2(0.0);
+      scene_depth = GetSceneDepth(vec2(0.0));
+    }
+    float thickness = max(scene_depth - surface_depth, 0.0);
+    refraction *= clamp(thickness * 0.6, 0.0, 1.0);
+    vec3 behind = GetSceneColor(refraction);
+
+    vec3 transmittance = exp(-material_params.absorption.rgb * thickness);
+    float inscatter = 1.0 - exp(-material_params.absorption.w * thickness);
+    vec3 body = mix(material_params.shallow_color.rgb,
+                    material_params.deep_color.rgb,
+                    smoothstep(1.5, 14.0, thickness)) *
+                material_params.water_light.rgb;
+    // Wave-crest subsurface scattering: thin rolling crests and the shallow
+    // lagoon shelf glow with backlit emerald-aquamarine translucency.
+    float crest_thin = smoothstep(-0.02, 0.16, v_crest) +
+                       (1.0 - smoothstep(0.0, 3.2, thickness)) * 0.35;
+    float slope_tilt = clamp((1.0 - normal.y) * 4.5, 0.0, 1.0);
+    vec3 sss = vec3(0.035, 0.56, 0.46) * material_params.water_light.rgb *
+               crest_thin * (0.35 + 0.65 * slope_tilt) * (1.0 - fresnel * 0.6);
+    vec3 refracted = behind * transmittance + body * inscatter + sss;
+
+    vec4 planar = SamplePlanarReflection(p, slope * material_params.ripple.z *
+                                                (1.0 + 4.0 * near));
+    // Soften mirror reflection in very shallow lagoon water (< 2.2 m) so the
+    // sunlit coral seabed, starfish, and swimming shore fish shine cleanly
+    // through without being washed out by sky glare.
+    float shallow_clarity = smoothstep(0.15, 2.4, thickness);
+    float water_reflect = fresnel * planar.a * mix(0.32, 1.0, shallow_clarity);
+    vec3 water = mix(refracted, planar.rgb, water_reflect);
+
+    // GTA 6-style coastal swash foam: an asymmetric wave rushes up the beach
+    // slope with a thick frothy leading edge, then leaves a lacy cellular foam
+    // sheet during backwash that breaks into individual bubbles and dissolves.
+    vec2 dpdx = dFdx(p.xz);
+    vec2 dpdy = dFdy(p.xz);
+    float radius = length(p.xz);
+    float cove_angle = atan(p.z, p.x);
+    float swash_cycle = fract(time * 0.24 - radius * 0.045 +
+                              0.12 * sin(cove_angle * 3.0 + 0.7) +
+                              0.06 * cos(cove_angle * 5.0 - 0.4));
+    float is_runup = 1.0 - smoothstep(0.24, 0.36, swash_cycle);
+    float recede_age = clamp((swash_cycle - 0.28) / 0.72, 0.0, 1.0);
+    float swash_reach = swash_cycle < 0.30
+        ? pow(sin((swash_cycle / 0.30) * 1.5707963), 0.70)
+        : pow(cos(((swash_cycle - 0.30) / 0.70) * 1.5707963), 1.45);
+    float surf_edge = max(material_params.foam.x * (0.78 + 0.85 * swash_reach),
+                          0.08);
+    // Leading frothy surge lip at the shallowest water edge.
+    float surge_lip = (1.0 - smoothstep(0.0, 0.26 + 0.24 * swash_reach, thickness)) *
+                      (0.55 + 0.65 * is_runup);
+    // Secondary shore-parallel rolling breaker band just off the coast.
+    float breaker_band = smoothstep(0.06, 0.22, thickness) *
+                         (1.0 - smoothstep(0.22, max(surf_edge * 1.25, 0.35), thickness)) *
+                         (0.45 + 0.55 * sin(thickness * 10.0 - time * 2.9 + ripple_a.x * 1.8));
+    // Sample RenderStage.beforeScene persistence map for lingering coastal foam
+    // & player wading wake rings on the same frame.
+    vec4 shore_persist = vec4(0.0);
+    if (material_params.shore_bounds.y > 0.5 &&
+        radius < material_params.shore_bounds.x) {
+      float half_ext = max(material_params.shore_bounds.x, 1.0);
+      vec2 shore_uv = p.xz / (half_ext * 2.0) + 0.5;
+      shore_persist = textureLod(shore_map, shore_uv, 0.0);
+    }
+    // Trailed foam sheet that stays behind as water recedes and erodes away.
+    float backwash_sheet = (1.0 - smoothstep(0.0, surf_edge * 1.15, thickness)) *
+                           (1.0 - is_runup) * (1.0 - smoothstep(0.55, 0.98, recede_age));
+    float persisted_surf = max(shore_persist.g * 0.82, shore_persist.b * 0.65) *
+                           (1.0 - smoothstep(0.0, surf_edge * 2.2, thickness));
+    float surf = clamp(surge_lip + breaker_band * 0.52 +
+                           max(backwash_sheet * 0.78, persisted_surf),
+                       0.0, 1.0);
+    float crest = smoothstep(material_params.foam.y,
+                             material_params.foam.y + 0.09, v_crest);
+    float foam = 0.0;
+    if ((surf > 0.0 || crest > 0.0) && near > 0.0) {
+      // Counter-drifting lacy bubble webs sampled with explicit gradients.
+      vec2 shore_dir = radius > 0.001 ? p.xz / radius : vec2(1.0, 0.0);
+      vec2 drift_flow = shore_dir * (is_runup > 0.5 ? -time * 0.08 : time * 0.045);
+      float lace = textureGrad(foam_texture,
+                               p.xz * 0.42 + drift_flow + vec2(time * 0.025, -time * 0.014),
+                               dpdx * 0.42, dpdy * 0.42).b;
+      float bubbles = textureGrad(foam_texture,
+                                  p.xz * 1.18 - drift_flow * 0.7 + vec2(-time * 0.036, time * 0.022),
+                                  dpdx * 1.18, dpdy * 1.18).g;
+      // Cellular dissolve threshold rises over backwash_age so bubbles pop and
+      // disappear organically instead of fading uniformly.
+      float dissolve_floor = mix(0.14, 0.76, recede_age * (1.0 - is_runup * 0.85));
+      float cell_web = lace * 0.65 + bubbles * 0.55;
+      float dissolved_lace = smoothstep(dissolve_floor, dissolve_floor + 0.22, cell_web);
+      float surge_foam = surge_lip * (0.55 + 0.75 * lace) * smoothstep(0.10, 0.48, cell_web + 0.25);
+      float trail_foam = (max(backwash_sheet, persisted_surf) + breaker_band * 0.5) *
+                         dissolved_lace * (0.65 + 0.85 * lace);
+      float crest_foam = crest * lace * 1.45 * smoothstep(0.22, 0.62, bubbles);
+      foam = clamp((surge_foam + trail_foam + crest_foam) * material_params.foam.z * near, 0.0, 1.0);
+    }
+
+    // Feather the waterline so the sand shows through instead of a hard
+    // intersection line, and fade the far rim into the sky.
+    float edge = smoothstep(0.0, 0.045, thickness);
+    float far_fade = 1.0 - smoothstep(material_params.fade.z,
+                                      material_params.fade.w, radius);
+
+    vec3 foam_albedo = vec3(0.94, 0.96, 0.98);
+    // Subtle 3D foam micro-bump so thick surf crests catch directional light
+    // instead of shading like flat white paint.
+    vec3 foam_normal = normalize(normal +
+                                 vec3((ripple_a.x - ripple_b.y) * 0.22 * foam,
+                                      0.0,
+                                      (ripple_a.y + ripple_b.x) * 0.22 * foam));
+    // Crisp HDR sun/moon micro-facet glitter path sparkling across wave slopes.
+    vec3 key_dir = normalize(material_params.sun_dir.xyz);
+    vec3 glint_half = normalize(key_dir + view);
+    float glint_ndoth = max(dot(normal, glint_half), 0.0);
+    float glitter = pow(glint_ndoth, 340.0) * 3.4 + pow(glint_ndoth, 56.0) * 0.28;
+    float glitter_mask = material_params.sun_dir.w * smoothstep(0.0, 0.14, key_dir.y) *
+                         (1.0 - foam) * far_fade;
+    vec3 sun_glitter = material_params.water_light.rgb * vec3(1.18, 1.08, 0.92) *
+                       glitter * glitter_mask;
+
+    // Intrinsic water + foam albedo in base_color so X-ray Base Colour shows
+    // the lagoon's turquoise-to-navy gradient instead of black.
+    material.base_color = vec4(mix(body * 0.65, foam_albedo, foam),
+                               edge * far_fade);
+    material.normal = mix(normal, foam_normal, foam);
+    material.metallic = 0.0;
+    material.roughness = mix(0.045, 0.85, foam);
+    // Keep dielectric specular active for analytic lights (sun, moon,
+    // campfire) so their micro-glints sparkle across the wave slopes.
+    material.specular = mix(1.0, 0.42, planar.a) * (1.0 - foam);
+    // Nocturnal dinoflagellate bioluminescence along the breaking surf lace.
+    float bio_night = smoothstep(0.35, 0.90, material_params.foam.w);
+    float bio_pulse = 0.65 + 0.35 * sin(time * 2.1 + p.x * 0.7 + p.z * 0.5);
+    vec3 bio_glow = vec3(0.04, 0.52, 0.92) * foam * bio_night * bio_pulse * 0.42;
+    // Subtle sunlit coastal sea-spray mist hugging the breaking surf line.
+    float spray_band = smoothstep(0.04, 0.25, thickness) *
+                       (1.0 - smoothstep(0.35, 1.55, thickness)) *
+                       near * (1.0 - bio_night * 0.85);
+    float spray_wisp = 0.5 + 0.5 * sin(cove_angle * 11.0 + time * 0.85 + ripple_b.x * 3.0);
+    float spray_grazing = pow(1.0 - n_dot_v, 1.8);
+    vec3 sea_spray = material_params.water_light.rgb * vec3(0.95, 0.98, 1.0) *
+                     spray_band * (0.28 + 0.72 * spray_wisp) *
+                     (0.35 + 0.65 * spray_grazing) * (0.35 + 0.65 * is_runup) * 0.16;
+    material.emissive =
+        max(water - body * 0.22, vec3(0.0)) * (1.0 - foam) +
+        sun_glitter + bio_glow + sea_spray;
+  }
+}
